@@ -1,0 +1,50 @@
+# Olaylari bir listede saklayan depo sinifi
+class IncidentRepository:
+
+    # Bos bir olay listesi olusturur
+    def __init__(self):
+        self.incidents = []
+
+    # Listeye yeni olay ekler, ayni numara varsa hata verir
+    def add(self, incident):
+        if self.find_by_id(incident.incident_id) is not None:
+            raise ValueError("Bu numarada olay zaten var: " + str(incident.incident_id))
+        self.incidents.append(incident)
+
+    # Numarasi verilen olayi listeden siler
+    def remove(self, incident_id):
+        incident = self.find_by_id(incident_id)
+        if incident is None:
+            raise ValueError("Silinecek olay bulunamadi: " + str(incident_id))
+        self.incidents.remove(incident)
+
+    # Numarasi verilen olayi bulur, yoksa None dondurur
+    def find_by_id(self, incident_id):
+        for incident in self.incidents:
+            if incident.incident_id == incident_id:
+                return incident
+        return None
+
+    # Durumu ayni olan olaylari dondurur
+    def filter_by_status(self, status):
+        result = []
+        for incident in self.incidents:
+            if incident.status == status:
+                result.append(incident)
+        return result
+
+    # Onceligi ayni olan olaylari dondurur
+    def filter_by_priority(self, priority):
+        result = []
+        for incident in self.incidents:
+            if incident.priority == priority:
+                result.append(incident)
+        return result
+
+    # Butun olaylari dondurur
+    def get_all(self):
+        return self.incidents
+
+    # Kac tane olay oldugunu dondurur
+    def count(self):
+        return len(self.incidents)
