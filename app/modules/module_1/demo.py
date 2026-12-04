@@ -1,4 +1,5 @@
 from app.modules.module_1.implementations import ServerAsset, WorkstationAsset, NetworkDeviceAsset
+from app.modules.module_1.repository import AssetRepository
 
 # Ornek varliklar olusturuluyor
 server = ServerAsset(1, "Web Sunucusu", "192.168.1.10", "Bilgi Islem", "high", "Ubuntu")
@@ -27,3 +28,35 @@ try:
     server.criticality = "cok yuksek"
 except ValueError as hata:
     print("Hata:", hata)
+
+# Varliklari depoya ekliyoruz
+print("--- depo ---")
+repo = AssetRepository()
+repo.add(server)
+repo.add(pc)
+repo.add(switch)
+print("Depodaki varlik sayisi:", repo.count())
+
+# Numara ile varlik arama
+found = repo.find_by_id(3)
+print("3 numarali varlik:", found.name)
+
+# Kritikligi yuksek olan varliklar
+print("Kritikligi high olanlar:")
+for asset in repo.filter_by_criticality("high"):
+    print("  ", asset.name)
+
+# Aktif durumdaki varliklar
+print("Aktif olanlar:")
+for asset in repo.filter_by_status("active"):
+    print("  ", asset.name)
+
+# Ayni numarayla tekrar ekleme denemesi
+try:
+    repo.add(server)
+except ValueError as hata:
+    print("Hata:", hata)
+
+# Bir varligi silip sayiya tekrar bakiyoruz
+repo.remove(2)
+print("Silme sonrasi varlik sayisi:", repo.count())

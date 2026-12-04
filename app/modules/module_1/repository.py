@@ -1,0 +1,50 @@
+# Varliklari bir listede saklayan depo sinifi
+class AssetRepository:
+
+    # Bos bir varlik listesi olusturur
+    def __init__(self):
+        self.assets = []
+
+    # Listeye yeni varlik ekler, ayni numara varsa hata verir
+    def add(self, asset):
+        if self.find_by_id(asset.asset_id) is not None:
+            raise ValueError("Bu numarada varlik zaten var: " + str(asset.asset_id))
+        self.assets.append(asset)
+
+    # Numarasi verilen varligi listeden siler
+    def remove(self, asset_id):
+        asset = self.find_by_id(asset_id)
+        if asset is None:
+            raise ValueError("Silinecek varlik bulunamadi: " + str(asset_id))
+        self.assets.remove(asset)
+
+    # Numarasi verilen varligi bulur, yoksa None dondurur
+    def find_by_id(self, asset_id):
+        for asset in self.assets:
+            if asset.asset_id == asset_id:
+                return asset
+        return None
+
+    # Kritiklik seviyesi ayni olan varliklari dondurur
+    def filter_by_criticality(self, criticality):
+        result = []
+        for asset in self.assets:
+            if asset.criticality == criticality:
+                result.append(asset)
+        return result
+
+    # Durumu ayni olan varliklari dondurur
+    def filter_by_status(self, status):
+        result = []
+        for asset in self.assets:
+            if asset.status == status:
+                result.append(asset)
+        return result
+
+    # Butun varliklari dondurur
+    def get_all(self):
+        return self.assets
+
+    # Kac tane varlik oldugunu dondurur
+    def count(self):
+        return len(self.assets)
