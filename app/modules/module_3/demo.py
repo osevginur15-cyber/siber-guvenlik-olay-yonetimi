@@ -10,6 +10,24 @@ incidents = [malware, phishing, access]
 for incident in incidents:
     incident.show_info()
 
+# Olayi incelemeye aliyoruz
+print("--- durum degisti ---")
+malware.status = "investigating"
+malware.show_info()
+
 # Bir olayi kapatip tekrar bakiyoruz
 phishing.close()
 phishing.show_info()
+
+# Yanlis durum denemesi
+print("--- hatali deneme ---")
+try:
+    access.status = "bitti"
+except ValueError as hata:
+    print("Hata:", hata)
+
+# Bos aciklama denemesi
+try:
+    bos = MalwareIncident(4, 2, "", "x9y8")
+except ValueError as hata:
+    print("Hata:", hata)
