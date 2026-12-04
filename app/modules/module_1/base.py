@@ -13,6 +13,36 @@ class AssetBase(ABC):
         self.criticality = criticality
         self.status = "active"
 
+    # IP adresini dondurur
+    @property
+    def ip_address(self):
+        return self._ip_address
+
+    # IP adresini kontrol edip kaydeder
+    @ip_address.setter
+    def ip_address(self, value):
+        parts = value.split(".")
+        if len(parts) != 4:
+            raise ValueError("IP adresi 4 parcadan olusmali: " + value)
+        for part in parts:
+            if not part.isdigit():
+                raise ValueError("IP adresinde sadece sayi olmali: " + value)
+            if int(part) > 255:
+                raise ValueError("IP adresindeki sayilar 0-255 arasinda olmali: " + value)
+        self._ip_address = value
+
+    # Kritiklik seviyesini dondurur
+    @property
+    def criticality(self):
+        return self._criticality
+
+    # Kritiklik seviyesini kontrol edip kaydeder
+    @criticality.setter
+    def criticality(self, value):
+        if value != "low" and value != "medium" and value != "high":
+            raise ValueError("Kritiklik low, medium ya da high olmali: " + value)
+        self._criticality = value
+
     # Varligin turunu dondurur, her alt sinif kendisi yazar
     @abstractmethod
     def asset_type(self):
