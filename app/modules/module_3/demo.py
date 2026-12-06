@@ -1,4 +1,4 @@
-from app.modules.module_3.implementations import MalwareIncident, PhishingIncident, UnauthorizedAccessIncident
+from app.modules.module_3.implementations import MalwareIncident, PhishingIncident, UnauthorizedAccessIncident, IncidentService
 from app.modules.module_3.repository import IncidentRepository
 
 # Ornek olaylar olusturuluyor
@@ -64,3 +64,31 @@ except ValueError as hata:
 # Bir olayi silip sayiya tekrar bakiyoruz
 repo.remove(2)
 print("Silme sonrasi olay sayisi:", repo.count())
+
+# Servis ile islemler yapiyoruz
+print("--- servis ---")
+service = IncidentService(repo)
+service.create_incident(phishing)
+service.update_status(3, "investigating")
+service.update_status(1, "contained")
+
+# Kapanmis olayin durumunu degistirme denemesi
+try:
+    service.update_status(2, "new")
+except ValueError as hata:
+    print("Hata:", hata)
+
+# Varligin kritikligine gore oncelik hesabi
+print("1 numarali olay (varlik high):", service.calculate_priority(1, "high"))
+print("3 numarali olay (varlik low):", service.calculate_priority(3, "low"))
+
+# Acik olaylar
+print("Acik olaylar:")
+for incident in service.list_open():
+    print("  ", incident.description, "-", incident.status)
+
+# Olay turlerine gore sayilar
+print("Olay istatistigi:")
+stats = service.type_statistics()
+for name in stats:
+    print("  ", name, ":", stats[name])
