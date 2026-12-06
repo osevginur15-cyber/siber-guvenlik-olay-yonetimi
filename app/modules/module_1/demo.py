@@ -1,4 +1,4 @@
-from app.modules.module_1.implementations import ServerAsset, WorkstationAsset, NetworkDeviceAsset
+from app.modules.module_1.implementations import ServerAsset, WorkstationAsset, NetworkDeviceAsset, AssetService
 from app.modules.module_1.repository import AssetRepository
 
 # Ornek varliklar olusturuluyor
@@ -60,3 +60,33 @@ except ValueError as hata:
 # Bir varligi silip sayiya tekrar bakiyoruz
 repo.remove(2)
 print("Silme sonrasi varlik sayisi:", repo.count())
+
+# Servis ile islemler yapiyoruz
+print("--- servis ---")
+service = AssetService(repo)
+service.add_asset(pc)
+service.update_asset(2, "Insan Kaynaklari", "medium")
+pc.show_info()
+
+# Sunucuyu izole edip geri aliyoruz
+service.isolate_asset(1)
+print("Sunucunun durumu:", server.status)
+service.restore_asset(1)
+
+# Ayni varligi iki kez izole etme denemesi
+service.isolate_asset(3)
+try:
+    service.isolate_asset(3)
+except ValueError as hata:
+    print("Hata:", hata)
+
+# Bilgi Islem birimine ait varliklar
+print("Bilgi Islem birimindekiler:")
+for asset in service.list_by_unit("Bilgi Islem"):
+    print("  ", asset.name)
+
+# Kritik varliklar ve toplam risk
+print("Kritik varliklar:")
+for asset in service.list_critical():
+    print("  ", asset.name)
+print("Toplam risk puani:", service.total_risk())

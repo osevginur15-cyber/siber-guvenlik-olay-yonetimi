@@ -43,6 +43,18 @@ class AssetBase(ABC):
             raise ValueError("Kritiklik low, medium ya da high olmali: " + value)
         self._criticality = value
 
+    # Varligin durumunu dondurur
+    @property
+    def status(self):
+        return self._status
+
+    # Durumu kontrol edip kaydeder
+    @status.setter
+    def status(self, value):
+        if value not in ["active", "isolated", "retired"]:
+            raise ValueError("Durum active, isolated ya da retired olmali: " + value)
+        self._status = value
+
     # Varligin turunu dondurur, her alt sinif kendisi yazar
     @abstractmethod
     def asset_type(self):
