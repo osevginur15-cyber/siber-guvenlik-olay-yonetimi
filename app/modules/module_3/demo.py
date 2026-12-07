@@ -1,5 +1,8 @@
 from app.modules.module_3.implementations import MalwareIncident, PhishingIncident, UnauthorizedAccessIncident, IncidentService
+from app.modules.module_3.implementations import DDoSIncident, DataLeakIncident
 from app.modules.module_3.repository import IncidentRepository
+from app.modules.module_3.base import IncidentBase
+from datetime import datetime
 
 # Ornek olaylar olusturuluyor
 malware = MalwareIncident(1, 1, "Sunucuda virus bulundu", "a1b2c3")
@@ -88,6 +91,51 @@ for incident in service.list_open():
     print("  ", incident.description, "-", incident.status)
 
 # Olay turlerine gore sayilar
+print("Olay istatistigi:")
+stats = service.type_statistics()
+for name in stats:
+    print("  ", name, ":", stats[name])
+
+# Yazidan yeni oltalama olayi olusturma (classmethod)
+print("--- class ve static metotlar ---")
+cargo = PhishingIncident.from_text("4,2,Sahte kargo maili,kargo@sahte.com")
+service.create_incident(cargo)
+cargo.show_info()
+
+# Simdiye kadar olusturulan olay sayisi (classmethod)
+print("Olusturulan olay sayisi:", IncidentBase.get_incident_count())
+
+# Durum kontrolu (staticmethod)
+print("contained dogru mu?", IncidentBase.is_valid_status("contained"))
+print("bitti dogru mu?", IncidentBase.is_valid_status("bitti"))
+
+# Ornek olsun diye acilma ve kapanma saatlerini elle veriyoruz
+service.update_status(1, "closed")
+malware.opened_at = datetime(2026, 12, 7, 9, 0)
+malware.closed_at = datetime(2026, 12, 7, 13, 0)
+phishing.opened_at = datetime(2026, 12, 7, 10, 0)
+phishing.closed_at = datetime(2026, 12, 7, 12, 0)
+print("Virus olayi", malware.close_hours(), "saatte kapandi")
+print("Oltalama olayi", phishing.close_hours(), "saatte kapandi")
+print("Ortalama kapanma suresi:", service.average_close_time(), "saat")
+
+# Yeni olay turleri
+print("--- yeni olay turleri ---")
+ddos = DDoSIncident(5, 1, "Web sitesine asiri istek", 250000)
+leak = DataLeakIncident(6, 3, "Musteri bilgileri sizdi", 5000)
+service.create_incident(ddos)
+service.create_incident(leak)
+ddos.show_info()
+leak.show_info()
+print("Buyuk saldiri mi?", ddos.is_large_attack())
+print("Yetkililere bildirilmeli mi?", leak.needs_report())
+
+# Butun olaylar, her biri kendi bilgisini yaziyor (cok bicimlilik)
+print("--- tum olaylar ---")
+for incident in repo.get_all():
+    incident.show_info()
+
+# Yeni turlerle birlikte istatistik
 print("Olay istatistigi:")
 stats = service.type_statistics()
 for name in stats:

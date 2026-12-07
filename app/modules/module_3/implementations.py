@@ -17,6 +17,10 @@ class MalwareIncident(IncidentBase):
     def base_priority(self):
         return 3
 
+    # Zararli dosyanin ozetini dondurur
+    def extra_info(self):
+        return "dosya ozeti: " + self.file_hash
+
 
 # Sahte mail (oltalama) olaylari
 class PhishingIncident(IncidentBase):
@@ -26,6 +30,12 @@ class PhishingIncident(IncidentBase):
         super().__init__(incident_id, asset_id, description)
         self.sender_email = sender_email
 
+    # Virgulle ayrilmis yazidan yeni oltalama olayi olusturur
+    @classmethod
+    def from_text(cls, text):
+        parts = text.split(",")
+        return cls(int(parts[0]), int(parts[1]), parts[2], parts[3])
+
     # Olay turu olarak Oltalama dondurur
     def incident_type(self):
         return "Oltalama"
@@ -33,6 +43,10 @@ class PhishingIncident(IncidentBase):
     # Oltalama olaylarinin onceligi orta
     def base_priority(self):
         return 2
+
+    # Maili gonderen adresi dondurur
+    def extra_info(self):
+        return "gonderen: " + self.sender_email
 
 
 # Izinsiz giris olaylari
@@ -50,6 +64,60 @@ class UnauthorizedAccessIncident(IncidentBase):
     # Izinsiz giris de ciddi oldugu icin oncelik yuksek
     def base_priority(self):
         return 3
+
+    # Girisin geldigi IP adresini dondurur
+    def extra_info(self):
+        return "kaynak IP: " + self.source_ip
+
+
+# Siteyi cok fazla istekle cokertmeye calisma (DDoS) olaylari
+class DDoSIncident(IncidentBase):
+
+    # Olay bilgilerini ve gelen istek sayisini kaydeder
+    def __init__(self, incident_id, asset_id, description, request_count):
+        super().__init__(incident_id, asset_id, description)
+        self.request_count = request_count
+
+    # Olay turu olarak Servis Engelleme dondurur
+    def incident_type(self):
+        return "Servis Engelleme"
+
+    # Servis engelleme olaylarinin onceligi orta
+    def base_priority(self):
+        return 2
+
+    # Gelen istek sayisini dondurur
+    def extra_info(self):
+        return "istek sayisi: " + str(self.request_count)
+
+    # Istek sayisi 100000'den fazlaysa buyuk saldiri sayilir
+    def is_large_attack(self):
+        return self.request_count > 100000
+
+
+# Kisisel bilgilerin disari sizmasi olaylari
+class DataLeakIncident(IncidentBase):
+
+    # Olay bilgilerini ve sizan kayit sayisini kaydeder
+    def __init__(self, incident_id, asset_id, description, record_count):
+        super().__init__(incident_id, asset_id, description)
+        self.record_count = record_count
+
+    # Olay turu olarak Veri Sizintisi dondurur
+    def incident_type(self):
+        return "Veri Sizintisi"
+
+    # Veri sizintisi en ciddi olaylardan oldugu icin oncelik yuksek
+    def base_priority(self):
+        return 3
+
+    # Sizan kayit sayisini dondurur
+    def extra_info(self):
+        return "sizan kayit sayisi: " + str(self.record_count)
+
+    # 1000'den fazla kayit sizdiysa yetkililere bildirilmesi gerekir
+    def needs_report(self):
+        return self.record_count > 1000
 
 
 # Olaylar uzerinde islem yapan servis sinifi
@@ -76,7 +144,10 @@ class IncidentService:
         incident = self.get_incident(incident_id)
         if incident.status == "closed":
             raise ValueError("Kapanmis olayin durumu degistirilemez")
-        incident.status = new_status
+        if new_status == "closed":
+            incident.close()
+        else:
+            incident.status = new_status
         print(incident.incident_id, "numarali olayin durumu:", new_status)
 
     # Olayin onceligini varligin kritikligine gore hesaplar
@@ -108,3 +179,15 @@ class IncidentService:
             else:
                 stats[name] = 1
         return stats
+
+    # Kapanan olaylarin ortalama kac saatte kapandigini hesaplar
+    def average_close_time(self):
+        total = 0
+        count = 0
+        for incident in self.repository.get_all():
+            if incident.closed_at is not None:
+                total = total + incident.close_hours()
+                count = count + 1
+        if count == 0:
+            return 0
+        return total / count
