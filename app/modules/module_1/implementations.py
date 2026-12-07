@@ -9,6 +9,12 @@ class ServerAsset(AssetBase):
         super().__init__(asset_id, name, ip_address, owner_unit, criticality)
         self.os_name = os_name
 
+    # Virgulle ayrilmis yazidan yeni sunucu olusturur
+    @classmethod
+    def from_text(cls, text):
+        parts = text.split(",")
+        return cls(int(parts[0]), parts[1], parts[2], parts[3], parts[4], parts[5])
+
     # Varlik turu olarak Sunucu dondurur
     def asset_type(self):
         return "Sunucu"
@@ -16,6 +22,10 @@ class ServerAsset(AssetBase):
     # Sunucular onemli oldugu icin risk puani yuksek hesaplanir
     def risk_score(self):
         return self.criticality_point() * 10
+
+    # Sunucunun isletim sistemini dondurur
+    def extra_info(self):
+        return "isletim sistemi: " + self.os_name
 
 
 # Calisan bilgisayarlari (is istasyonu)
@@ -34,6 +44,10 @@ class WorkstationAsset(AssetBase):
     def risk_score(self):
         return self.criticality_point() * 5
 
+    # Bilgisayari kullanan kisiyi dondurur
+    def extra_info(self):
+        return "kullanici: " + self.username
+
 
 # Modem, switch gibi ag cihazlari
 class NetworkDeviceAsset(AssetBase):
@@ -50,6 +64,68 @@ class NetworkDeviceAsset(AssetBase):
     # Ag cihazlarinda port sayisi arttikca risk de artar
     def risk_score(self):
         return self.criticality_point() * 8 + self.port_count // 10
+
+    # Ag cihazinin port sayisini dondurur
+    def extra_info(self):
+        return "port sayisi: " + str(self.port_count)
+
+
+# Bulutta calisan sunucular
+class CloudAsset(AssetBase):
+
+    # Bulut sunucusu bilgilerini, saglayiciyi ve aylik ucreti kaydeder
+    def __init__(self, asset_id, name, ip_address, owner_unit, criticality, provider, monthly_cost):
+        super().__init__(asset_id, name, ip_address, owner_unit, criticality)
+        self.provider = provider
+        self.monthly_cost = monthly_cost
+
+    # Varlik turu olarak Bulut Sunucusu dondurur
+    def asset_type(self):
+        return "Bulut Sunucusu"
+
+    # Bulut sunuculari internete acik oldugu icin risk biraz yuksek
+    def risk_score(self):
+        return self.criticality_point() * 7
+
+    # Saglayiciyi ve aylik ucreti dondurur
+    def extra_info(self):
+        return "saglayici: " + self.provider + ", aylik ucret: " + str(self.monthly_cost) + " TL"
+
+    # Yillik ucreti hesaplar
+    def yearly_cost(self):
+        return self.monthly_cost * 12
+
+
+# Kamera, sensor gibi akilli cihazlar
+class IoTDeviceAsset(AssetBase):
+
+    # Cihaz bilgilerini, cihaz cinsini ve sifre durumunu kaydeder
+    def __init__(self, asset_id, name, ip_address, owner_unit, criticality, device_kind, has_default_password):
+        super().__init__(asset_id, name, ip_address, owner_unit, criticality)
+        self.device_kind = device_kind
+        self.has_default_password = has_default_password
+
+    # Varlik turu olarak Akilli Cihaz dondurur
+    def asset_type(self):
+        return "Akilli Cihaz"
+
+    # Fabrika sifresi degismediyse risk cok artar
+    def risk_score(self):
+        score = self.criticality_point() * 4
+        if self.has_default_password:
+            score = score + 10
+        return score
+
+    # Cihaz cinsini ve sifre durumunu dondurur
+    def extra_info(self):
+        if self.has_default_password:
+            return "cihaz: " + self.device_kind + ", fabrika sifresi DEGISMEMIS"
+        return "cihaz: " + self.device_kind + ", sifre degistirilmis"
+
+    # Fabrika sifresini degistirir
+    def change_password(self):
+        self.has_default_password = False
+        print(self.name, "cihazinin sifresi degistirildi")
 
 
 # Varliklar uzerinde islem yapan servis sinifi

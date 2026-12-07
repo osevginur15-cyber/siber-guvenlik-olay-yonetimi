@@ -4,6 +4,9 @@ from abc import ABC, abstractmethod
 # Tum varlik turleri icin ortak ana sinif
 class AssetBase(ABC):
 
+    # Simdiye kadar kac varlik olusturuldugunu tutar
+    asset_count = 0
+
     # Varligin ortak bilgilerini kaydeder
     def __init__(self, asset_id, name, ip_address, owner_unit, criticality):
         self.asset_id = asset_id
@@ -12,6 +15,30 @@ class AssetBase(ABC):
         self.owner_unit = owner_unit
         self.criticality = criticality
         self.status = "active"
+        AssetBase.asset_count = AssetBase.asset_count + 1
+
+    # Olusturulan varlik sayisini dondurur
+    @classmethod
+    def get_asset_count(cls):
+        return cls.asset_count
+
+    # Verilen IP adresi dogru mu diye bakar
+    @staticmethod
+    def is_valid_ip(ip):
+        parts = ip.split(".")
+        if len(parts) != 4:
+            return False
+        for part in parts:
+            if not part.isdigit():
+                return False
+            if int(part) > 255:
+                return False
+        return True
+
+    # Verilen kritiklik seviyesi dogru mu diye bakar
+    @staticmethod
+    def is_valid_criticality(value):
+        return value in ["low", "medium", "high"]
 
     # IP adresini dondurur
     @property
@@ -21,14 +48,8 @@ class AssetBase(ABC):
     # IP adresini kontrol edip kaydeder
     @ip_address.setter
     def ip_address(self, value):
-        parts = value.split(".")
-        if len(parts) != 4:
-            raise ValueError("IP adresi 4 parcadan olusmali: " + value)
-        for part in parts:
-            if not part.isdigit():
-                raise ValueError("IP adresinde sadece sayi olmali: " + value)
-            if int(part) > 255:
-                raise ValueError("IP adresindeki sayilar 0-255 arasinda olmali: " + value)
+        if not AssetBase.is_valid_ip(value):
+            raise ValueError("Gecersiz IP adresi: " + value)
         self._ip_address = value
 
     # Kritiklik seviyesini dondurur
@@ -39,7 +60,7 @@ class AssetBase(ABC):
     # Kritiklik seviyesini kontrol edip kaydeder
     @criticality.setter
     def criticality(self, value):
-        if value != "low" and value != "medium" and value != "high":
+        if not AssetBase.is_valid_criticality(value):
             raise ValueError("Kritiklik low, medium ya da high olmali: " + value)
         self._criticality = value
 
@@ -74,7 +95,13 @@ class AssetBase(ABC):
         else:
             return 1
 
+    # Alt sinifa ozel ek bilgiyi dondurur, alt siniflar degistirebilir
+    def extra_info(self):
+        return ""
+
     # Varlik bilgilerini ekrana yazar
     def show_info(self):
         print(self.asset_id, "-", self.name, "-", self.asset_type(), "-", self.ip_address,
               "-", self.criticality, "- risk:", self.risk_score())
+        if self.extra_info() != "":
+            print("    ", self.extra_info())

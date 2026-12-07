@@ -1,5 +1,7 @@
 from app.modules.module_1.implementations import ServerAsset, WorkstationAsset, NetworkDeviceAsset, AssetService
+from app.modules.module_1.implementations import CloudAsset, IoTDeviceAsset
 from app.modules.module_1.repository import AssetRepository
+from app.modules.module_1.base import AssetBase
 
 # Ornek varliklar olusturuluyor
 server = ServerAsset(1, "Web Sunucusu", "192.168.1.10", "Bilgi Islem", "high", "Ubuntu")
@@ -89,4 +91,39 @@ for asset in service.list_by_unit("Bilgi Islem"):
 print("Kritik varliklar:")
 for asset in service.list_critical():
     print("  ", asset.name)
+print("Toplam risk puani:", service.total_risk())
+
+# Yazidan yeni sunucu olusturma (classmethod)
+print("--- class ve static metotlar ---")
+db = ServerAsset.from_text("4,Veritabani Sunucusu,192.168.1.20,Bilgi Islem,high,Windows")
+service.add_asset(db)
+db.show_info()
+
+# Simdiye kadar olusturulan varlik sayisi (classmethod)
+print("Olusturulan varlik sayisi:", AssetBase.get_asset_count())
+
+# IP ve kritiklik kontrolu (staticmethod)
+print("10.0.0.5 dogru mu?", AssetBase.is_valid_ip("10.0.0.5"))
+print("10.0.5 dogru mu?", AssetBase.is_valid_ip("10.0.5"))
+print("medium dogru mu?", AssetBase.is_valid_criticality("medium"))
+print("orta dogru mu?", AssetBase.is_valid_criticality("orta"))
+
+# Yeni varlik turleri
+print("--- yeni varlik turleri ---")
+cloud = CloudAsset(5, "Yedekleme Sunucusu", "172.16.0.4", "Bilgi Islem", "medium", "BulutA", 1500)
+camera = IoTDeviceAsset(6, "Giris Kamerasi", "192.168.1.50", "Guvenlik", "low", "kamera", True)
+service.add_asset(cloud)
+service.add_asset(camera)
+cloud.show_info()
+camera.show_info()
+print("Bulut sunucusunun yillik ucreti:", cloud.yearly_cost(), "TL")
+
+# Kameranin sifresi degisince risk dusuyor
+camera.change_password()
+camera.show_info()
+
+# Butun varliklar, her biri kendi bilgisini yaziyor (cok bicimlilik)
+print("--- tum varliklar ---")
+for asset in repo.get_all():
+    asset.show_info()
 print("Toplam risk puani:", service.total_risk())
