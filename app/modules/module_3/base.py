@@ -15,8 +15,8 @@ class IncidentBase(ABC):
         self.description = description
         self.status = "new"
         self.priority = self.base_priority()
+        self._closed_at = None
         self.opened_at = datetime.now()
-        self.closed_at = None
         IncidentBase.incident_count = IncidentBase.incident_count + 1
 
     # Olusturulan olay sayisini dondurur
@@ -35,6 +35,80 @@ class IncidentBase(ABC):
         difference = end - start
         return difference.total_seconds() / 3600
 
+    # Yazinin bos olmadigini kontrol eder, bossa hata verir
+    @staticmethod
+    def check_text(value, field_name):
+        if not isinstance(value, str) or value.strip() == "":
+            raise ValueError(field_name + " bos olamaz")
+        return value
+
+    # Sayinin pozitif tam sayi oldugunu kontrol eder, degilse hata verir
+    @staticmethod
+    def check_positive_number(value, field_name):
+        if not isinstance(value, int) or value <= 0:
+            raise ValueError(field_name + " pozitif bir tam sayi olmali")
+        return value
+
+    # Olay numarasini dondurur
+    @property
+    def incident_id(self):
+        return self._incident_id
+
+    # Olay numarasini kontrol edip kaydeder
+    @incident_id.setter
+    def incident_id(self, value):
+        self._incident_id = IncidentBase.check_positive_number(value, "Olay numarasi")
+
+    # Olayin oldugu varligin numarasini dondurur
+    @property
+    def asset_id(self):
+        return self._asset_id
+
+    # Varlik numarasini kontrol edip kaydeder
+    @asset_id.setter
+    def asset_id(self, value):
+        self._asset_id = IncidentBase.check_positive_number(value, "Varlik numarasi")
+
+    # Olayin onceligini dondurur
+    @property
+    def priority(self):
+        return self._priority
+
+    # Onceligi kontrol edip kaydeder, 1 ile 5 arasinda olmali
+    @priority.setter
+    def priority(self, value):
+        if not isinstance(value, int) or value < 1 or value > 5:
+            raise ValueError("Oncelik 1 ile 5 arasinda olmali")
+        self._priority = value
+
+    # Olayin acilma zamanini dondurur
+    @property
+    def opened_at(self):
+        return self._opened_at
+
+    # Acilma zamanini kontrol edip kaydeder, kapanmadan sonra olamaz
+    @opened_at.setter
+    def opened_at(self, value):
+        if not isinstance(value, datetime):
+            raise ValueError("Acilma zamani bir tarih olmali")
+        if self._closed_at is not None and value > self._closed_at:
+            raise ValueError("Acilma zamani kapanma zamanindan sonra olamaz")
+        self._opened_at = value
+
+    # Olayin kapanma zamanini dondurur, kapanmadiysa None
+    @property
+    def closed_at(self):
+        return self._closed_at
+
+    # Kapanma zamanini kontrol edip kaydeder, acilmadan once olamaz
+    @closed_at.setter
+    def closed_at(self, value):
+        if not isinstance(value, datetime):
+            raise ValueError("Kapanma zamani bir tarih olmali")
+        if value < self._opened_at:
+            raise ValueError("Kapanma zamani acilma zamanindan once olamaz")
+        self._closed_at = value
+
     # Olayin aciklamasini dondurur
     @property
     def description(self):
@@ -43,9 +117,7 @@ class IncidentBase(ABC):
     # Aciklamayi kontrol edip kaydeder, bos olamaz
     @description.setter
     def description(self, value):
-        if value.strip() == "":
-            raise ValueError("Olay aciklamasi bos olamaz")
-        self._description = value
+        self._description = IncidentBase.check_text(value, "Olay aciklamasi")
 
     # Olayin durumunu dondurur
     @property
@@ -56,7 +128,7 @@ class IncidentBase(ABC):
     @status.setter
     def status(self, value):
         if not IncidentBase.is_valid_status(value):
-            raise ValueError("Gecersiz durum: " + value)
+            raise ValueError("Gecersiz durum: " + str(value))
         self._status = value
 
     # Olayin turunu dondurur, her alt sinif kendisi yazar
@@ -68,6 +140,13 @@ class IncidentBase(ABC):
     @abstractmethod
     def base_priority(self):
         pass
+
+    # Olay yeni duruma gecebilir mi diye bakar, geriye donus yok
+    def can_change_to(self, new_status):
+        order = ["new", "investigating", "contained", "closed"]
+        if not IncidentBase.is_valid_status(new_status):
+            return False
+        return order.index(new_status) > order.index(self.status)
 
     # Olayi kapatir ve kapanma zamanini kaydeder
     def close(self):

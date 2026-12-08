@@ -1,3 +1,6 @@
+from app.modules.module_3.base import IncidentBase
+
+
 # Olaylari bir listede saklayan depo sinifi
 class IncidentRepository:
 
@@ -5,8 +8,10 @@ class IncidentRepository:
     def __init__(self):
         self.incidents = []
 
-    # Listeye yeni olay ekler, ayni numara varsa hata verir
+    # Listeye yeni olay ekler, olay degilse ya da ayni numara varsa hata verir
     def add(self, incident):
+        if not isinstance(incident, IncidentBase):
+            raise TypeError("Depoya sadece olay eklenebilir")
         if self.find_by_id(incident.incident_id) is not None:
             raise ValueError("Bu numarada olay zaten var: " + str(incident.incident_id))
         self.incidents.append(incident)

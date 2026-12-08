@@ -1,0 +1,265 @@
+import unittest
+from datetime import datetime
+
+from app.modules.module_3.base import IncidentBase
+from app.modules.module_3.implementations import MalwareIncident, PhishingIncident, UnauthorizedAccessIncident
+from app.modules.module_3.implementations import DDoSIncident, DataLeakIncident, IncidentService
+from app.modules.module_3.repository import IncidentRepository
+
+
+# Olay olusturma testleri
+class TestIncidentCreation(unittest.TestCase):
+
+    # Zararli yazilim olayi dogru bilgilerle olusuyor mu
+    def test_create_malware(self):
+        malware = MalwareIncident(1, 1, "Sunucuda virus bulundu", "a1b2c3")
+        self.assertEqual(malware.incident_id, 1)
+        self.assertEqual(malware.file_hash, "a1b2c3")
+        self.assertEqual(malware.incident_type(), "Zararli Yazilim")
+
+    # Yeni olayin durumu new ve kapanma zamani bos mu
+    def test_new_incident_status(self):
+        phishing = PhishingIncident(2, 2, "Sahte banka maili", "banka@sahte.com")
+        self.assertEqual(phishing.status, "new")
+        self.assertIsNone(phishing.closed_at)
+
+    # Ana sinif dogrudan olusturulamiyor mu
+    def test_base_class_cannot_be_created(self):
+        with self.assertRaises(TypeError):
+            IncidentBase(1, 1, "Deneme")
+
+    # Bos aciklama hata veriyor mu
+    def test_empty_description(self):
+        with self.assertRaises(ValueError):
+            MalwareIncident(1, 1, "   ", "a1b2c3")
+
+    # Eksi olay numarasi hata veriyor mu
+    def test_negative_id(self):
+        with self.assertRaises(ValueError):
+            MalwareIncident(-1, 1, "Virus", "a1b2c3")
+
+    # @ isareti olmayan e-posta hata veriyor mu
+    def test_invalid_email(self):
+        with self.assertRaises(ValueError):
+            PhishingIncident(2, 2, "Sahte mail", "bankasahte.com")
+
+    # Yanlis kaynak IP hata veriyor mu
+    def test_invalid_source_ip(self):
+        with self.assertRaises(ValueError):
+            UnauthorizedAccessIncident(3, 1, "Izinsiz giris", "10.0.99")
+
+    # Sifir istek sayisi hata veriyor mu
+    def test_zero_request_count(self):
+        with self.assertRaises(ValueError):
+            DDoSIncident(4, 1, "Asiri istek", 0)
+
+    # Yeni olay turlerinin ozel metotlari dogru calisiyor mu
+    def test_new_types(self):
+        ddos = DDoSIncident(5, 1, "Asiri istek", 250000)
+        leak = DataLeakIncident(6, 3, "Bilgi sizdi", 500)
+        self.assertTrue(ddos.is_large_attack())
+        self.assertFalse(leak.needs_report())
+
+
+# Durum gecisi testleri
+class TestStatusChange(unittest.TestCase):
+
+    # Her testten once depo, servis ve bir olay hazirlar
+    def setUp(self):
+        self.repo = IncidentRepository()
+        self.service = IncidentService(self.repo)
+        self.malware = MalwareIncident(1, 1, "Sunucuda virus bulundu", "a1b2c3")
+        self.service.create_incident(self.malware)
+
+    # Olay sirayla ilerleyebiliyor mu
+    def test_forward_change(self):
+        self.service.update_status(1, "investigating")
+        self.assertEqual(self.malware.status, "investigating")
+        self.service.update_status(1, "contained")
+        self.assertEqual(self.malware.status, "contained")
+
+    # Olay geriye alinamiyor mu
+    def test_backward_change(self):
+        self.service.update_status(1, "contained")
+        with self.assertRaises(ValueError):
+            self.service.update_status(1, "investigating")
+
+    # Kapanan olayin kapanma zamani kaydediliyor mu
+    def test_close_sets_time(self):
+        self.service.update_status(1, "closed")
+        self.assertEqual(self.malware.status, "closed")
+        self.assertIsNotNone(self.malware.closed_at)
+
+    # Kapanmis olayin durumu degistirilemiyor mu
+    def test_closed_cannot_change(self):
+        self.service.update_status(1, "closed")
+        with self.assertRaises(ValueError):
+            self.service.update_status(1, "investigating")
+
+    # Gecersiz durum adi hata veriyor mu
+    def test_invalid_status(self):
+        with self.assertRaises(ValueError):
+            self.malware.status = "bitti"
+
+    # Gecis kontrol metodu dogru sonuc veriyor mu
+    def test_can_change_to(self):
+        self.assertTrue(self.malware.can_change_to("investigating"))
+        self.assertFalse(self.malware.can_change_to("new"))
+        self.assertFalse(self.malware.can_change_to("bitti"))
+
+
+# Oncelik hesabi testleri
+class TestPriority(unittest.TestCase):
+
+    # Her testten once servis ve iki olay hazirlar
+    def setUp(self):
+        self.repo = IncidentRepository()
+        self.service = IncidentService(self.repo)
+        self.service.create_incident(MalwareIncident(1, 1, "Virus", "a1b2c3"))
+        self.service.create_incident(PhishingIncident(2, 2, "Sahte mail", "banka@sahte.com"))
+
+    # Her olay turu kendi baslangic onceligini veriyor mu
+    def test_base_priority(self):
+        self.assertEqual(self.repo.find_by_id(1).priority, 3)
+        self.assertEqual(self.repo.find_by_id(2).priority, 2)
+
+    # Kritikligi high olan varlikta oncelik 2 artiyor mu
+    def test_priority_high_asset(self):
+        self.assertEqual(self.service.calculate_priority(1, "high"), 5)
+
+    # Kritikligi medium olan varlikta oncelik 1 artiyor mu
+    def test_priority_medium_asset(self):
+        self.assertEqual(self.service.calculate_priority(2, "medium"), 3)
+
+    # Kritikligi low olan varlikta oncelik degismiyor mu
+    def test_priority_low_asset(self):
+        self.assertEqual(self.service.calculate_priority(2, "low"), 2)
+
+    # 1-5 disindaki oncelik reddediliyor mu
+    def test_invalid_priority(self):
+        with self.assertRaises(ValueError):
+            self.repo.find_by_id(1).priority = 9
+
+
+# Depo (repository) testleri
+class TestRepository(unittest.TestCase):
+
+    # Her testten once uc olayli bir depo hazirlar
+    def setUp(self):
+        self.repo = IncidentRepository()
+        self.malware = MalwareIncident(1, 1, "Virus", "a1b2c3")
+        self.phishing = PhishingIncident(2, 2, "Sahte mail", "banka@sahte.com")
+        self.access = UnauthorizedAccessIncident(3, 1, "Izinsiz giris", "10.0.0.99")
+        self.repo.add(self.malware)
+        self.repo.add(self.phishing)
+        self.repo.add(self.access)
+
+    # Ekleme sonrasi sayi dogru mu
+    def test_add(self):
+        self.assertEqual(self.repo.count(), 3)
+
+    # Ayni numara ile ekleme hata veriyor mu
+    def test_add_same_id(self):
+        with self.assertRaises(ValueError):
+            self.repo.add(self.malware)
+
+    # Olay olmayan bir sey eklenince hata veriyor mu
+    def test_add_wrong_type(self):
+        with self.assertRaises(TypeError):
+            self.repo.add("virus")
+
+    # Silme sonrasi olay bulunamiyor mu
+    def test_remove(self):
+        self.repo.remove(1)
+        self.assertEqual(self.repo.count(), 2)
+        self.assertIsNone(self.repo.find_by_id(1))
+
+    # Olmayan olayi silmek hata veriyor mu
+    def test_remove_missing(self):
+        with self.assertRaises(ValueError):
+            self.repo.remove(40)
+
+    # Numara ile dogru olay bulunuyor mu
+    def test_find_by_id(self):
+        self.assertEqual(self.repo.find_by_id(2).description, "Sahte mail")
+
+    # Duruma gore filtre dogru calisiyor mu
+    def test_filter_by_status(self):
+        self.phishing.close()
+        self.assertEqual(len(self.repo.filter_by_status("closed")), 1)
+        self.assertEqual(len(self.repo.filter_by_status("new")), 2)
+
+    # Oncelige gore filtre dogru calisiyor mu
+    def test_filter_by_priority(self):
+        self.assertEqual(len(self.repo.filter_by_priority(3)), 2)
+        self.assertEqual(len(self.repo.filter_by_priority(2)), 1)
+
+
+# Istatistik ve kapanma suresi testleri
+class TestStatistics(unittest.TestCase):
+
+    # Her testten once servis ve olaylari hazirlar
+    def setUp(self):
+        self.repo = IncidentRepository()
+        self.service = IncidentService(self.repo)
+        self.malware = MalwareIncident(1, 1, "Virus", "a1b2c3")
+        self.phishing = PhishingIncident(2, 2, "Sahte mail", "banka@sahte.com")
+        self.phishing2 = PhishingIncident(3, 2, "Sahte kargo maili", "kargo@sahte.com")
+        self.service.create_incident(self.malware)
+        self.service.create_incident(self.phishing)
+        self.service.create_incident(self.phishing2)
+
+    # Turlere gore sayilar dogru mu
+    def test_type_statistics(self):
+        stats = self.service.type_statistics()
+        self.assertEqual(stats["Oltalama"], 2)
+        self.assertEqual(stats["Zararli Yazilim"], 1)
+
+    # Acik olaylar dogru listeleniyor mu
+    def test_list_open(self):
+        self.service.update_status(2, "closed")
+        self.assertEqual(len(self.service.list_open()), 2)
+
+    # Ortalama kapanma suresi dogru hesaplaniyor mu
+    def test_average_close_time(self):
+        self.malware.opened_at = datetime(2026, 12, 1, 9, 0)
+        self.malware.closed_at = datetime(2026, 12, 1, 13, 0)
+        self.phishing.opened_at = datetime(2026, 12, 1, 10, 0)
+        self.phishing.closed_at = datetime(2026, 12, 1, 12, 0)
+        self.assertEqual(self.service.average_close_time(), 3.0)
+
+    # Hic kapanan olay yoksa ortalama 0 mi
+    def test_average_with_no_closed(self):
+        self.assertEqual(self.service.average_close_time(), 0)
+
+    # Kapanma zamani acilmadan once olamiyor mu
+    def test_close_before_open(self):
+        self.malware.opened_at = datetime(2026, 12, 1, 9, 0)
+        with self.assertRaises(ValueError):
+            self.malware.closed_at = datetime(2026, 11, 30, 9, 0)
+
+
+# Sinif ve statik metot testleri
+class TestClassAndStaticMethods(unittest.TestCase):
+
+    # Yazidan oltalama olayi olusturma dogru calisiyor mu
+    def test_from_text(self):
+        cargo = PhishingIncident.from_text("4,2,Sahte kargo maili,kargo@sahte.com")
+        self.assertEqual(cargo.incident_id, 4)
+        self.assertEqual(cargo.sender_email, "kargo@sahte.com")
+
+    # Olay sayaci her yeni olayda artiyor mu
+    def test_incident_count(self):
+        before = IncidentBase.get_incident_count()
+        DataLeakIncident(9, 1, "Bilgi sizdi", 100)
+        self.assertEqual(IncidentBase.get_incident_count(), before + 1)
+
+    # Iki tarih arasindaki saat dogru hesaplaniyor mu
+    def test_hours_between(self):
+        start = datetime(2026, 12, 1, 8, 0)
+        end = datetime(2026, 12, 1, 14, 30)
+        self.assertEqual(IncidentBase.hours_between(start, end), 6.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

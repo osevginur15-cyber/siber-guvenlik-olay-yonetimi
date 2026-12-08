@@ -9,6 +9,16 @@ class MalwareIncident(IncidentBase):
         super().__init__(incident_id, asset_id, description)
         self.file_hash = file_hash
 
+    # Dosya ozetini dondurur
+    @property
+    def file_hash(self):
+        return self._file_hash
+
+    # Dosya ozetini kontrol edip kaydeder
+    @file_hash.setter
+    def file_hash(self, value):
+        self._file_hash = IncidentBase.check_text(value, "Dosya ozeti")
+
     # Olay turu olarak Zararli Yazilim dondurur
     def incident_type(self):
         return "Zararli Yazilim"
@@ -29,6 +39,19 @@ class PhishingIncident(IncidentBase):
     def __init__(self, incident_id, asset_id, description, sender_email):
         super().__init__(incident_id, asset_id, description)
         self.sender_email = sender_email
+
+    # Gonderen e-posta adresini dondurur
+    @property
+    def sender_email(self):
+        return self._sender_email
+
+    # E-posta adresini kontrol edip kaydeder, @ isareti olmali
+    @sender_email.setter
+    def sender_email(self, value):
+        IncidentBase.check_text(value, "Gonderen adresi")
+        if "@" not in value:
+            raise ValueError("Gecersiz e-posta adresi: " + value)
+        self._sender_email = value
 
     # Virgulle ayrilmis yazidan yeni oltalama olayi olusturur
     @classmethod
@@ -57,6 +80,23 @@ class UnauthorizedAccessIncident(IncidentBase):
         super().__init__(incident_id, asset_id, description)
         self.source_ip = source_ip
 
+    # Kaynak IP adresini dondurur
+    @property
+    def source_ip(self):
+        return self._source_ip
+
+    # Kaynak IP adresini kontrol edip kaydeder, 4 sayidan olusmali
+    @source_ip.setter
+    def source_ip(self, value):
+        IncidentBase.check_text(value, "Kaynak IP")
+        parts = value.split(".")
+        if len(parts) != 4:
+            raise ValueError("Gecersiz kaynak IP: " + value)
+        for part in parts:
+            if not part.isdigit():
+                raise ValueError("Gecersiz kaynak IP: " + value)
+        self._source_ip = value
+
     # Olay turu olarak Izinsiz Giris dondurur
     def incident_type(self):
         return "Izinsiz Giris"
@@ -77,6 +117,16 @@ class DDoSIncident(IncidentBase):
     def __init__(self, incident_id, asset_id, description, request_count):
         super().__init__(incident_id, asset_id, description)
         self.request_count = request_count
+
+    # Gelen istek sayisini dondurur
+    @property
+    def request_count(self):
+        return self._request_count
+
+    # Istek sayisini kontrol edip kaydeder
+    @request_count.setter
+    def request_count(self, value):
+        self._request_count = IncidentBase.check_positive_number(value, "Istek sayisi")
 
     # Olay turu olarak Servis Engelleme dondurur
     def incident_type(self):
@@ -102,6 +152,16 @@ class DataLeakIncident(IncidentBase):
     def __init__(self, incident_id, asset_id, description, record_count):
         super().__init__(incident_id, asset_id, description)
         self.record_count = record_count
+
+    # Sizan kayit sayisini dondurur
+    @property
+    def record_count(self):
+        return self._record_count
+
+    # Kayit sayisini kontrol edip kaydeder
+    @record_count.setter
+    def record_count(self, value):
+        self._record_count = IncidentBase.check_positive_number(value, "Kayit sayisi")
 
     # Olay turu olarak Veri Sizintisi dondurur
     def incident_type(self):
@@ -139,11 +199,13 @@ class IncidentService:
         self.repository.add(incident)
         print(incident.incident_id, "numarali olay olusturuldu")
 
-    # Olayin durumunu degistirir, kapanmis olay degistirilemez
+    # Olayin durumunu sirayla ilerletir, kapanmis olay degistirilemez
     def update_status(self, incident_id, new_status):
         incident = self.get_incident(incident_id)
         if incident.status == "closed":
             raise ValueError("Kapanmis olayin durumu degistirilemez")
+        if not incident.can_change_to(new_status):
+            raise ValueError(incident.status + " durumundan " + str(new_status) + " durumuna gecilemez")
         if new_status == "closed":
             incident.close()
         else:
