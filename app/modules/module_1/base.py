@@ -40,6 +40,50 @@ class AssetBase(ABC):
     def is_valid_criticality(value):
         return value in ["low", "medium", "high"]
 
+    # Yazinin bos olmadigini kontrol eder, bossa hata verir
+    @staticmethod
+    def check_text(value, field_name):
+        if not isinstance(value, str) or value.strip() == "":
+            raise ValueError(field_name + " bos olamaz")
+        return value
+
+    # Sayinin pozitif tam sayi oldugunu kontrol eder, degilse hata verir
+    @staticmethod
+    def check_positive_number(value, field_name):
+        if not isinstance(value, int) or value <= 0:
+            raise ValueError(field_name + " pozitif bir tam sayi olmali")
+        return value
+
+    # Varlik numarasini dondurur
+    @property
+    def asset_id(self):
+        return self._asset_id
+
+    # Varlik numarasini kontrol edip kaydeder
+    @asset_id.setter
+    def asset_id(self, value):
+        self._asset_id = AssetBase.check_positive_number(value, "Varlik numarasi")
+
+    # Varligin adini dondurur
+    @property
+    def name(self):
+        return self._name
+
+    # Varligin adini kontrol edip kaydeder
+    @name.setter
+    def name(self, value):
+        self._name = AssetBase.check_text(value, "Varlik adi")
+
+    # Varligin bagli oldugu birimi dondurur
+    @property
+    def owner_unit(self):
+        return self._owner_unit
+
+    # Birimi kontrol edip kaydeder
+    @owner_unit.setter
+    def owner_unit(self, value):
+        self._owner_unit = AssetBase.check_text(value, "Birim adi")
+
     # IP adresini dondurur
     @property
     def ip_address(self):
@@ -48,8 +92,8 @@ class AssetBase(ABC):
     # IP adresini kontrol edip kaydeder
     @ip_address.setter
     def ip_address(self, value):
-        if not AssetBase.is_valid_ip(value):
-            raise ValueError("Gecersiz IP adresi: " + value)
+        if not isinstance(value, str) or not AssetBase.is_valid_ip(value):
+            raise ValueError("Gecersiz IP adresi: " + str(value))
         self._ip_address = value
 
     # Kritiklik seviyesini dondurur
@@ -61,7 +105,7 @@ class AssetBase(ABC):
     @criticality.setter
     def criticality(self, value):
         if not AssetBase.is_valid_criticality(value):
-            raise ValueError("Kritiklik low, medium ya da high olmali: " + value)
+            raise ValueError("Kritiklik low, medium ya da high olmali: " + str(value))
         self._criticality = value
 
     # Varligin durumunu dondurur
@@ -73,7 +117,7 @@ class AssetBase(ABC):
     @status.setter
     def status(self, value):
         if value not in ["active", "isolated", "retired"]:
-            raise ValueError("Durum active, isolated ya da retired olmali: " + value)
+            raise ValueError("Durum active, isolated ya da retired olmali: " + str(value))
         self._status = value
 
     # Varligin turunu dondurur, her alt sinif kendisi yazar

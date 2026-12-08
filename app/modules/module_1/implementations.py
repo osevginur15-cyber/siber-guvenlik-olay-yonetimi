@@ -9,6 +9,16 @@ class ServerAsset(AssetBase):
         super().__init__(asset_id, name, ip_address, owner_unit, criticality)
         self.os_name = os_name
 
+    # Isletim sistemini dondurur
+    @property
+    def os_name(self):
+        return self._os_name
+
+    # Isletim sistemini kontrol edip kaydeder
+    @os_name.setter
+    def os_name(self, value):
+        self._os_name = AssetBase.check_text(value, "Isletim sistemi")
+
     # Virgulle ayrilmis yazidan yeni sunucu olusturur
     @classmethod
     def from_text(cls, text):
@@ -36,6 +46,16 @@ class WorkstationAsset(AssetBase):
         super().__init__(asset_id, name, ip_address, owner_unit, criticality)
         self.username = username
 
+    # Kullanici adini dondurur
+    @property
+    def username(self):
+        return self._username
+
+    # Kullanici adini kontrol edip kaydeder
+    @username.setter
+    def username(self, value):
+        self._username = AssetBase.check_text(value, "Kullanici adi")
+
     # Varlik turu olarak Bilgisayar dondurur
     def asset_type(self):
         return "Bilgisayar"
@@ -56,6 +76,16 @@ class NetworkDeviceAsset(AssetBase):
     def __init__(self, asset_id, name, ip_address, owner_unit, criticality, port_count):
         super().__init__(asset_id, name, ip_address, owner_unit, criticality)
         self.port_count = port_count
+
+    # Port sayisini dondurur
+    @property
+    def port_count(self):
+        return self._port_count
+
+    # Port sayisini kontrol edip kaydeder
+    @port_count.setter
+    def port_count(self, value):
+        self._port_count = AssetBase.check_positive_number(value, "Port sayisi")
 
     # Varlik turu olarak Ag Cihazi dondurur
     def asset_type(self):
@@ -78,6 +108,28 @@ class CloudAsset(AssetBase):
         super().__init__(asset_id, name, ip_address, owner_unit, criticality)
         self.provider = provider
         self.monthly_cost = monthly_cost
+
+    # Bulut saglayicisini dondurur
+    @property
+    def provider(self):
+        return self._provider
+
+    # Saglayici adini kontrol edip kaydeder
+    @provider.setter
+    def provider(self, value):
+        self._provider = AssetBase.check_text(value, "Saglayici adi")
+
+    # Aylik ucreti dondurur
+    @property
+    def monthly_cost(self):
+        return self._monthly_cost
+
+    # Aylik ucreti kontrol edip kaydeder, eksi olamaz
+    @monthly_cost.setter
+    def monthly_cost(self, value):
+        if not isinstance(value, (int, float)) or value < 0:
+            raise ValueError("Aylik ucret eksi olamaz")
+        self._monthly_cost = value
 
     # Varlik turu olarak Bulut Sunucusu dondurur
     def asset_type(self):
@@ -104,6 +156,28 @@ class IoTDeviceAsset(AssetBase):
         super().__init__(asset_id, name, ip_address, owner_unit, criticality)
         self.device_kind = device_kind
         self.has_default_password = has_default_password
+
+    # Cihazin cinsini dondurur
+    @property
+    def device_kind(self):
+        return self._device_kind
+
+    # Cihaz cinsini kontrol edip kaydeder
+    @device_kind.setter
+    def device_kind(self, value):
+        self._device_kind = AssetBase.check_text(value, "Cihaz cinsi")
+
+    # Fabrika sifresinin durumunu dondurur
+    @property
+    def has_default_password(self):
+        return self._has_default_password
+
+    # Sifre durumunu kontrol edip kaydeder, sadece True ya da False olabilir
+    @has_default_password.setter
+    def has_default_password(self, value):
+        if not isinstance(value, bool):
+            raise ValueError("Sifre durumu True ya da False olmali")
+        self._has_default_password = value
 
     # Varlik turu olarak Akilli Cihaz dondurur
     def asset_type(self):
@@ -157,6 +231,8 @@ class AssetService:
     # Varligi agdan ayirir (izole eder)
     def isolate_asset(self, asset_id):
         asset = self.get_asset(asset_id)
+        if asset.status == "retired":
+            raise ValueError(asset.name + " kullanimdan kaldirilmis, izole edilemez")
         if asset.status == "isolated":
             raise ValueError(asset.name + " zaten izole edilmis")
         asset.status = "isolated"
@@ -169,6 +245,14 @@ class AssetService:
             raise ValueError(asset.name + " izole degil, geri alinamaz")
         asset.status = "active"
         print(asset.name, "tekrar aktif")
+
+    # Varligi kullanimdan kaldirir
+    def retire_asset(self, asset_id):
+        asset = self.get_asset(asset_id)
+        if asset.status == "retired":
+            raise ValueError(asset.name + " zaten kullanimdan kaldirilmis")
+        asset.status = "retired"
+        print(asset.name, "kullanimdan kaldirildi")
 
     # Birimi ayni olan varliklari dondurur
     def list_by_unit(self, owner_unit):

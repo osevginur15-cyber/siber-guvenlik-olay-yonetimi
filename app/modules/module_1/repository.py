@@ -1,3 +1,6 @@
+from app.modules.module_1.base import AssetBase
+
+
 # Varliklari bir listede saklayan depo sinifi
 class AssetRepository:
 
@@ -5,8 +8,10 @@ class AssetRepository:
     def __init__(self):
         self.assets = []
 
-    # Listeye yeni varlik ekler, ayni numara varsa hata verir
+    # Listeye yeni varlik ekler, varlik degilse ya da ayni numara varsa hata verir
     def add(self, asset):
+        if not isinstance(asset, AssetBase):
+            raise TypeError("Depoya sadece varlik eklenebilir")
         if self.find_by_id(asset.asset_id) is not None:
             raise ValueError("Bu numarada varlik zaten var: " + str(asset.asset_id))
         self.assets.append(asset)
