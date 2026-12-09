@@ -257,5 +257,120 @@ class TestClassAndStaticMethods(unittest.TestCase):
         self.assertFalse(AssetBase.is_valid_criticality("orta"))
 
 
+
+# Ozel (dunder) metot testleri
+class TestDunderMethods(unittest.TestCase):
+
+    # Her testten once iki varlikli bir depo hazirlar
+    def setUp(self):
+        self.repo = AssetRepository()
+        self.server = ServerAsset(1, "Web Sunucusu", "192.168.1.10", "Bilgi Islem", "high", "Ubuntu")
+        self.pc = WorkstationAsset(2, "Muhasebe PC", "192.168.1.25", "Muhasebe", "low", "ahmet")
+        self.repo.add(self.server)
+        self.repo.add(self.pc)
+
+    # str ile varlik dogru yaziya donusuyor mu
+    def test_str(self):
+        self.assertEqual(str(self.server), "1 - Web Sunucusu (Sunucu, active)")
+
+    # Numarasi ayni olan varliklar esit sayiliyor mu
+    def test_equal(self):
+        other = ServerAsset(1, "Baska Ad", "10.0.0.1", "Muhasebe", "low", "Windows")
+        self.assertTrue(self.server == other)
+        self.assertFalse(self.server == self.pc)
+
+    # Varlik baska bir seyle karsilastirilinca esit cikmiyor mu
+    def test_equal_other_type(self):
+        self.assertFalse(self.server == "sunucu")
+
+    # Riski az olan varlik kucuk sayiliyor mu
+    def test_less_than(self):
+        self.assertTrue(self.pc < self.server)
+        self.assertFalse(self.server < self.pc)
+
+    # len depodaki varlik sayisini veriyor mu
+    def test_len(self):
+        self.assertEqual(len(self.repo), 2)
+
+    # in ile varlik numarasi aranabiliyor mu
+    def test_contains(self):
+        self.assertTrue(1 in self.repo)
+        self.assertFalse(5 in self.repo)
+
+
+# Rapor ve yeni servis metodu testleri
+class TestReports(unittest.TestCase):
+
+    # Her testten once servis ve farkli turde varliklar hazirlar
+    def setUp(self):
+        self.repo = AssetRepository()
+        self.service = AssetService(self.repo)
+        self.service.add_asset(ServerAsset(1, "Web Sunucusu", "192.168.1.10", "Bilgi Islem", "high", "Ubuntu"))
+        self.service.add_asset(WorkstationAsset(2, "Muhasebe PC", "192.168.1.25", "Muhasebe", "low", "ahmet"))
+        self.service.add_asset(NetworkDeviceAsset(3, "Ana Switch", "192.168.1.1", "Bilgi Islem", "medium", 24))
+        self.service.add_asset(IoTDeviceAsset(4, "Kamera", "192.168.1.50", "Guvenlik", "low", "kamera", True))
+
+    # Risk seviyeleri puana gore dogru veriliyor mu
+    def test_risk_level(self):
+        self.assertEqual(self.repo.find_by_id(1).risk_level(), "yuksek")
+        self.assertEqual(self.repo.find_by_id(3).risk_level(), "orta")
+        self.assertEqual(self.repo.find_by_id(2).risk_level(), "dusuk")
+
+    # En riskli varlik dogru bulunuyor mu
+    def test_most_risky_asset(self):
+        self.assertEqual(self.service.most_risky_asset().asset_id, 1)
+
+    # Depo bossa en riskli varlik None mi
+    def test_most_risky_empty(self):
+        empty_service = AssetService(AssetRepository())
+        self.assertIsNone(empty_service.most_risky_asset())
+
+    # Risk siralamasi buyukten kucuge mi
+    def test_sorted_by_risk(self):
+        result = self.service.sorted_by_risk()
+        self.assertEqual(result[0].asset_id, 1)
+        self.assertEqual(result[-1].asset_id, 2)
+
+    # Birimlere gore risk toplami dogru mu
+    def test_risk_by_unit(self):
+        result = self.service.risk_by_unit()
+        self.assertEqual(result["Bilgi Islem"], 48)
+        self.assertEqual(result["Muhasebe"], 5)
+
+    # Turlere gore sayim dogru mu
+    def test_count_by_type(self):
+        result = self.service.count_by_type()
+        self.assertEqual(result["Sunucu"], 1)
+        self.assertEqual(result["Akilli Cihaz"], 1)
+
+    # Fabrika sifreli cihazlar dogru listeleniyor mu
+    def test_devices_with_default_password(self):
+        self.assertEqual(len(self.service.devices_with_default_password()), 1)
+        self.repo.find_by_id(4).change_password()
+        self.assertEqual(len(self.service.devices_with_default_password()), 0)
+
+    # Risk seviyesine gore listeleme dogru mu
+    def test_list_by_risk_level(self):
+        self.assertEqual(len(self.service.list_by_risk_level("yuksek")), 1)
+        self.assertEqual(len(self.service.list_by_risk_level("orta")), 2)
+
+    # Aktif varlik silinemiyor mu
+    def test_delete_active_asset(self):
+        with self.assertRaises(ValueError):
+            self.service.delete_asset(2)
+
+    # Kullanimdan kaldirilan varlik silinebiliyor mu
+    def test_delete_retired_asset(self):
+        self.service.retire_asset(2)
+        self.service.delete_asset(2)
+        self.assertFalse(2 in self.repo)
+
+    # Aktiflik kontrolu dogru calisiyor mu
+    def test_is_active(self):
+        self.assertTrue(self.repo.find_by_id(1).is_active())
+        self.service.isolate_asset(1)
+        self.assertFalse(self.repo.find_by_id(1).is_active())
+
+
 if __name__ == "__main__":
     unittest.main()

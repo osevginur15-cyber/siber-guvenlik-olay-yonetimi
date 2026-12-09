@@ -127,3 +127,45 @@ print("--- tum varliklar ---")
 for asset in repo.get_all():
     asset.show_info()
 print("Toplam risk puani:", service.total_risk())
+
+# Ozel (dunder) metotlar
+print("--- dunder metotlar ---")
+print(server)
+print("Depoda kac varlik var:", len(repo))
+print("4 numarali varlik depoda mi?", 4 in repo)
+print("9 numarali varlik depoda mi?", 9 in repo)
+print("Depodaki 1 numara ile sunucu ayni mi?", repo.find_by_id(1) == server)
+print("Kamera sunucudan daha az riskli mi?", camera < server)
+
+# Yeni bir akilli cihaz, fabrika sifresi degismemis
+sensor = IoTDeviceAsset(7, "Sicaklik Sensoru", "192.168.1.60", "Bilgi Islem", "medium", "sensor", True)
+service.add_asset(sensor)
+
+# Raporlar ve ozetler
+print("--- raporlar ---")
+print("En riskli varlik:", service.most_risky_asset())
+print("Birimlere gore toplam risk:")
+units = service.risk_by_unit()
+for unit in units:
+    print("  ", unit, ":", units[unit])
+print("Turlere gore varlik sayisi:")
+types = service.count_by_type()
+for name in types:
+    print("  ", name, ":", types[name])
+print("Riski yuksek olanlar:")
+for asset in service.list_by_risk_level("yuksek"):
+    print("  ", asset)
+print("Fabrika sifresi degismemis cihazlar:")
+for asset in service.devices_with_default_password():
+    print("  ", asset)
+
+# Aktif varlik silinemez, once kullanimdan kaldirilmali
+try:
+    service.delete_asset(2)
+except ValueError as hata:
+    print("Hata:", hata)
+service.retire_asset(2)
+service.delete_asset(2)
+
+# Son rapor
+service.print_report()

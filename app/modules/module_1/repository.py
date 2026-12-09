@@ -53,3 +53,19 @@ class AssetRepository:
     # Kac tane varlik oldugunu dondurur
     def count(self):
         return len(self.assets)
+
+    # Birimi ayni olan varliklari dondurur
+    def filter_by_unit(self, owner_unit):
+        result = []
+        for asset in self.assets:
+            if asset.owner_unit == owner_unit:
+                result.append(asset)
+        return result
+
+    # len(depo) yazilinca varlik sayisini dondurur
+    def __len__(self):
+        return len(self.assets)
+
+    # "numara in depo" yazilinca o numarada varlik var mi diye bakar
+    def __contains__(self, asset_id):
+        return self.find_by_id(asset_id) is not None

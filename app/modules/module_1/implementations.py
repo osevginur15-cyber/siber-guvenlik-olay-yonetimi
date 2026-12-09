@@ -256,11 +256,7 @@ class AssetService:
 
     # Birimi ayni olan varliklari dondurur
     def list_by_unit(self, owner_unit):
-        result = []
-        for asset in self.repository.get_all():
-            if asset.owner_unit == owner_unit:
-                result.append(asset)
-        return result
+        return self.repository.filter_by_unit(owner_unit)
 
     # Kritikligi high olan varliklari dondurur
     def list_critical(self):
@@ -272,3 +268,72 @@ class AssetService:
         for asset in self.repository.get_all():
             total = total + asset.risk_score()
         return total
+
+    # Varligi depodan siler, sadece kullanimdan kaldirilmis varlik silinebilir
+    def delete_asset(self, asset_id):
+        asset = self.get_asset(asset_id)
+        if asset.status != "retired":
+            raise ValueError(asset.name + " once kullanimdan kaldirilmali")
+        self.repository.remove(asset_id)
+        print(asset.name, "silindi")
+
+    # Risk puani en yuksek varligi dondurur, depo bossa None
+    def most_risky_asset(self):
+        assets = self.repository.get_all()
+        if len(assets) == 0:
+            return None
+        best = assets[0]
+        for asset in assets:
+            if asset.risk_score() > best.risk_score():
+                best = asset
+        return best
+
+    # Varliklari risk puanina gore buyukten kucuge siralar
+    def sorted_by_risk(self):
+        return sorted(self.repository.get_all(), reverse=True)
+
+    # Her birimin toplam risk puanini sozlukte dondurur
+    def risk_by_unit(self):
+        result = {}
+        for asset in self.repository.get_all():
+            unit = asset.owner_unit
+            if unit in result:
+                result[unit] = result[unit] + asset.risk_score()
+            else:
+                result[unit] = asset.risk_score()
+        return result
+
+    # Her varlik turunden kac tane oldugunu sayar
+    def count_by_type(self):
+        result = {}
+        for asset in self.repository.get_all():
+            name = asset.asset_type()
+            if name in result:
+                result[name] = result[name] + 1
+            else:
+                result[name] = 1
+        return result
+
+    # Fabrika sifresi degismemis akilli cihazlari dondurur
+    def devices_with_default_password(self):
+        result = []
+        for asset in self.repository.get_all():
+            if isinstance(asset, IoTDeviceAsset) and asset.has_default_password:
+                result.append(asset)
+        return result
+
+    # Risk seviyesi verilen seviyede olan varliklari dondurur
+    def list_by_risk_level(self, level):
+        result = []
+        for asset in self.repository.get_all():
+            if asset.risk_level() == level:
+                result.append(asset)
+        return result
+
+    # Butun varliklari risk seviyeleriyle birlikte rapor olarak yazar
+    def print_report(self):
+        print("===== VARLIK RAPORU =====")
+        for asset in self.sorted_by_risk():
+            print(asset, "- risk:", asset.risk_score(), "-", asset.risk_level())
+        print("Toplam varlik:", len(self.repository))
+        print("Toplam risk puani:", self.total_risk())

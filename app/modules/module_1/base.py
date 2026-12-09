@@ -149,3 +149,31 @@ class AssetBase(ABC):
               "-", self.criticality, "- risk:", self.risk_score())
         if self.extra_info() != "":
             print("    ", self.extra_info())
+
+    # Risk puanina gore risk seviyesini yazi olarak dondurur
+    def risk_level(self):
+        score = self.risk_score()
+        if score >= 20:
+            return "yuksek"
+        elif score >= 10:
+            return "orta"
+        else:
+            return "dusuk"
+
+    # Varlik aktif mi diye bakar
+    def is_active(self):
+        return self.status == "active"
+
+    # print ile yazdirilinca varligin kisa bilgisini dondurur
+    def __str__(self):
+        return str(self.asset_id) + " - " + self.name + " (" + self.asset_type() + ", " + self.status + ")"
+
+    # Iki varligin numarasi ayniysa ayni varlik sayilir
+    def __eq__(self, other):
+        if not isinstance(other, AssetBase):
+            return False
+        return self.asset_id == other.asset_id
+
+    # Siralama icin risk puanlarini karsilastirir
+    def __lt__(self, other):
+        return self.risk_score() < other.risk_score()
