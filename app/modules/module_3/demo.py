@@ -140,3 +140,41 @@ print("Olay istatistigi:")
 stats = service.type_statistics()
 for name in stats:
     print("  ", name, ":", stats[name])
+
+# Ozel (dunder) metotlar
+print("--- dunder metotlar ---")
+print(malware)
+print("Depoda kac olay var:", len(repo))
+print("3 numarali olay depoda mi?", 3 in repo)
+print("9 numarali olay depoda mi?", 9 in repo)
+print("Depodaki 1 numara ile virus olayi ayni mi?", repo.find_by_id(1) == malware)
+print("DDoS olayi sizintidan daha az oncelikli mi?", ddos < leak)
+
+# Onceligi yukseltme
+service.escalate(5)
+try:
+    service.escalate(1)
+except ValueError as hata:
+    print("Hata:", hata)
+
+# Raporlar ve ozetler
+print("--- raporlar ---")
+print("1 numarali varliktaki olaylar:")
+for incident in service.incidents_by_asset(1):
+    print("  ", incident)
+print("En acil acik olay:", service.most_urgent_open())
+print("En uzun suren olay:", service.longest_incident())
+print("Durumlara gore olay sayisi:")
+summary = service.status_summary()
+for status in summary:
+    print("  ", status, ":", summary[status])
+
+# Acik olay silinemez, sadece kapanmis olay silinir
+try:
+    service.delete_incident(4)
+except ValueError as hata:
+    print("Hata:", hata)
+service.delete_incident(2)
+
+# Son rapor
+service.print_report()

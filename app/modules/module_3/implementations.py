@@ -227,7 +227,7 @@ class IncidentService:
     def list_open(self):
         result = []
         for incident in self.repository.get_all():
-            if incident.status != "closed":
+            if incident.is_open():
                 result.append(incident)
         return result
 
@@ -253,3 +253,62 @@ class IncidentService:
         if count == 0:
             return 0
         return total / count
+
+    # Olayi depodan siler, sadece kapanmis olay silinebilir
+    def delete_incident(self, incident_id):
+        incident = self.get_incident(incident_id)
+        if incident.is_open():
+            raise ValueError("Acik olay silinemez, once kapatilmali")
+        self.repository.remove(incident_id)
+        print(incident_id, "numarali olay silindi")
+
+    # Olayin onceligini bir seviye yukseltir
+    def escalate(self, incident_id):
+        incident = self.get_incident(incident_id)
+        if not incident.is_open():
+            raise ValueError("Kapanmis olayin onceligi degistirilemez")
+        incident.raise_priority()
+        print(incident_id, "numarali olayin onceligi", incident.priority, "oldu")
+
+    # Ayni varlikta olan olaylari dondurur
+    def incidents_by_asset(self, asset_id):
+        return self.repository.filter_by_asset(asset_id)
+
+    # Olaylari oncelige gore buyukten kucuge siralar
+    def sorted_by_priority(self):
+        return sorted(self.repository.get_all(), reverse=True)
+
+    # Acik olaylar icinde onceligi en yuksek olani dondurur, yoksa None
+    def most_urgent_open(self):
+        open_list = self.list_open()
+        if len(open_list) == 0:
+            return None
+        best = open_list[0]
+        for incident in open_list:
+            if incident.priority > best.priority:
+                best = incident
+        return best
+
+    # Kapanan olaylar icinde en uzun surenini dondurur, yoksa None
+    def longest_incident(self):
+        longest = None
+        for incident in self.repository.get_all():
+            if incident.closed_at is not None:
+                if longest is None or incident.close_hours() > longest.close_hours():
+                    longest = incident
+        return longest
+
+    # Her durumda kac olay oldugunu sayar
+    def status_summary(self):
+        result = {"new": 0, "investigating": 0, "contained": 0, "closed": 0}
+        for incident in self.repository.get_all():
+            result[incident.status] = result[incident.status] + 1
+        return result
+
+    # Butun olaylari oncelik sirasina gore rapor olarak yazar
+    def print_report(self):
+        print("===== OLAY RAPORU =====")
+        for incident in self.sorted_by_priority():
+            print(incident, "- oncelik:", incident.priority, "-", incident.priority_text())
+        print("Toplam olay:", len(self.repository))
+        print("Acik olay sayisi:", len(self.list_open()))

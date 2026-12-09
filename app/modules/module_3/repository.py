@@ -53,3 +53,19 @@ class IncidentRepository:
     # Kac tane olay oldugunu dondurur
     def count(self):
         return len(self.incidents)
+
+    # Ayni varlikta olan olaylari dondurur
+    def filter_by_asset(self, asset_id):
+        result = []
+        for incident in self.incidents:
+            if incident.asset_id == asset_id:
+                result.append(incident)
+        return result
+
+    # len(depo) yazilinca olay sayisini dondurur
+    def __len__(self):
+        return len(self.incidents)
+
+    # "numara in depo" yazilinca o numarada olay var mi diye bakar
+    def __contains__(self, incident_id):
+        return self.find_by_id(incident_id) is not None

@@ -169,3 +169,38 @@ class IncidentBase(ABC):
               "- oncelik:", self.priority, "-", self.status)
         if self.extra_info() != "":
             print("    ", self.extra_info())
+
+    # Olay hala acik mi diye bakar
+    def is_open(self):
+        return self.status != "closed"
+
+    # Olayin onceligini 1 artirir, en fazla 5 olabilir
+    def raise_priority(self):
+        if self.priority >= 5:
+            raise ValueError("Oncelik zaten en yuksek seviyede")
+        self.priority = self.priority + 1
+
+    # Onceligi yazi olarak dondurur
+    def priority_text(self):
+        if self.priority >= 4:
+            return "acil"
+        elif self.priority == 3:
+            return "yuksek"
+        elif self.priority == 2:
+            return "orta"
+        else:
+            return "dusuk"
+
+    # print ile yazdirilinca olayin kisa bilgisini dondurur
+    def __str__(self):
+        return str(self.incident_id) + " - " + self.description + " (" + self.incident_type() + ", " + self.status + ")"
+
+    # Iki olayin numarasi ayniysa ayni olay sayilir
+    def __eq__(self, other):
+        if not isinstance(other, IncidentBase):
+            return False
+        return self.incident_id == other.incident_id
+
+    # Siralama icin oncelikleri karsilastirir
+    def __lt__(self, other):
+        return self.priority < other.priority

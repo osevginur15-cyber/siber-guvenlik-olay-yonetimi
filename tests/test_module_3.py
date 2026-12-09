@@ -261,5 +261,137 @@ class TestClassAndStaticMethods(unittest.TestCase):
         self.assertEqual(IncidentBase.hours_between(start, end), 6.5)
 
 
+
+# Ozel (dunder) metot testleri
+class TestDunderMethods(unittest.TestCase):
+
+    # Her testten once iki olayli bir depo hazirlar
+    def setUp(self):
+        self.repo = IncidentRepository()
+        self.malware = MalwareIncident(1, 1, "Virus", "a1b2c3")
+        self.phishing = PhishingIncident(2, 2, "Sahte mail", "banka@sahte.com")
+        self.repo.add(self.malware)
+        self.repo.add(self.phishing)
+
+    # str ile olay dogru yaziya donusuyor mu
+    def test_str(self):
+        self.assertEqual(str(self.malware), "1 - Virus (Zararli Yazilim, new)")
+
+    # Numarasi ayni olan olaylar esit sayiliyor mu
+    def test_equal(self):
+        other = MalwareIncident(1, 5, "Baska virus", "zzz")
+        self.assertTrue(self.malware == other)
+        self.assertFalse(self.malware == self.phishing)
+
+    # Olay baska bir seyle karsilastirilinca esit cikmiyor mu
+    def test_equal_other_type(self):
+        self.assertFalse(self.malware == "virus")
+
+    # Onceligi dusuk olan olay kucuk sayiliyor mu
+    def test_less_than(self):
+        self.assertTrue(self.phishing < self.malware)
+        self.assertFalse(self.malware < self.phishing)
+
+    # len depodaki olay sayisini veriyor mu
+    def test_len(self):
+        self.assertEqual(len(self.repo), 2)
+
+    # in ile olay numarasi aranabiliyor mu
+    def test_contains(self):
+        self.assertTrue(2 in self.repo)
+        self.assertFalse(7 in self.repo)
+
+
+# Rapor ve yeni servis metodu testleri
+class TestReports(unittest.TestCase):
+
+    # Her testten once servis ve farkli turde olaylar hazirlar
+    def setUp(self):
+        self.repo = IncidentRepository()
+        self.service = IncidentService(self.repo)
+        self.malware = MalwareIncident(1, 1, "Virus", "a1b2c3")
+        self.phishing = PhishingIncident(2, 2, "Sahte mail", "banka@sahte.com")
+        self.ddos = DDoSIncident(3, 1, "Asiri istek", 5000)
+        self.service.create_incident(self.malware)
+        self.service.create_incident(self.phishing)
+        self.service.create_incident(self.ddos)
+
+    # Oncelik yazisi dogru veriliyor mu
+    def test_priority_text(self):
+        self.assertEqual(self.malware.priority_text(), "yuksek")
+        self.assertEqual(self.phishing.priority_text(), "orta")
+        self.malware.priority = 5
+        self.assertEqual(self.malware.priority_text(), "acil")
+
+    # Oncelik yukseltme 1 artiriyor mu
+    def test_escalate(self):
+        self.service.escalate(2)
+        self.assertEqual(self.phishing.priority, 3)
+
+    # Oncelik 5'ten yukari cikamiyor mu
+    def test_escalate_max(self):
+        self.malware.priority = 5
+        with self.assertRaises(ValueError):
+            self.service.escalate(1)
+
+    # Kapanmis olayin onceligi yukseltilemiyor mu
+    def test_escalate_closed(self):
+        self.service.update_status(2, "closed")
+        with self.assertRaises(ValueError):
+            self.service.escalate(2)
+
+    # Varliga gore olaylar dogru listeleniyor mu
+    def test_incidents_by_asset(self):
+        self.assertEqual(len(self.service.incidents_by_asset(1)), 2)
+        self.assertEqual(len(self.service.incidents_by_asset(2)), 1)
+
+    # Oncelik siralamasi buyukten kucuge mi
+    def test_sorted_by_priority(self):
+        result = self.service.sorted_by_priority()
+        self.assertEqual(result[0].incident_id, 1)
+
+    # En acil acik olay dogru bulunuyor mu
+    def test_most_urgent_open(self):
+        self.assertEqual(self.service.most_urgent_open().incident_id, 1)
+        self.service.update_status(1, "closed")
+        self.assertNotEqual(self.service.most_urgent_open().incident_id, 1)
+
+    # Acik olay yoksa en acil olay None mi
+    def test_most_urgent_empty(self):
+        empty_service = IncidentService(IncidentRepository())
+        self.assertIsNone(empty_service.most_urgent_open())
+
+    # En uzun suren olay dogru bulunuyor mu
+    def test_longest_incident(self):
+        self.malware.opened_at = datetime(2026, 12, 1, 9, 0)
+        self.malware.closed_at = datetime(2026, 12, 1, 19, 0)
+        self.phishing.opened_at = datetime(2026, 12, 1, 9, 0)
+        self.phishing.closed_at = datetime(2026, 12, 1, 10, 0)
+        self.assertEqual(self.service.longest_incident().incident_id, 1)
+
+    # Hic kapanan olay yoksa en uzun olay None mi
+    def test_longest_none(self):
+        self.assertIsNone(self.service.longest_incident())
+
+    # Durumlara gore sayim dogru mu
+    def test_status_summary(self):
+        self.service.update_status(3, "investigating")
+        result = self.service.status_summary()
+        self.assertEqual(result["new"], 2)
+        self.assertEqual(result["investigating"], 1)
+        self.assertEqual(result["closed"], 0)
+
+    # Acik olay silinemiyor mu
+    def test_delete_open_incident(self):
+        with self.assertRaises(ValueError):
+            self.service.delete_incident(1)
+
+    # Kapanmis olay silinebiliyor mu
+    def test_delete_closed_incident(self):
+        self.service.update_status(2, "closed")
+        self.service.delete_incident(2)
+        self.assertFalse(2 in self.repo)
+
+
 if __name__ == "__main__":
     unittest.main()
