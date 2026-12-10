@@ -37,6 +37,12 @@ class ServerAsset(AssetBase):
     def extra_info(self):
         return "isletim sistemi: " + self.os_name
 
+    # Ortak bilgilere isletim sistemini de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["os_name"] = self.os_name
+        return data
+
 
 # Calisan bilgisayarlari (is istasyonu)
 class WorkstationAsset(AssetBase):
@@ -68,6 +74,12 @@ class WorkstationAsset(AssetBase):
     def extra_info(self):
         return "kullanici: " + self.username
 
+    # Ortak bilgilere kullanici adini da ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["username"] = self.username
+        return data
+
 
 # Modem, switch gibi ag cihazlari
 class NetworkDeviceAsset(AssetBase):
@@ -98,6 +110,12 @@ class NetworkDeviceAsset(AssetBase):
     # Ag cihazinin port sayisini dondurur
     def extra_info(self):
         return "port sayisi: " + str(self.port_count)
+
+    # Ortak bilgilere port sayisini da ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["port_count"] = self.port_count
+        return data
 
 
 # Bulutta calisan sunucular
@@ -146,6 +164,13 @@ class CloudAsset(AssetBase):
     # Yillik ucreti hesaplar
     def yearly_cost(self):
         return self.monthly_cost * 12
+
+    # Ortak bilgilere saglayiciyi ve aylik ucreti de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["provider"] = self.provider
+        data["monthly_cost"] = self.monthly_cost
+        return data
 
 
 # Kamera, sensor gibi akilli cihazlar
@@ -201,6 +226,13 @@ class IoTDeviceAsset(AssetBase):
         self.has_default_password = False
         print(self.name, "cihazinin sifresi degistirildi")
 
+    # Ortak bilgilere cihaz cinsini ve sifre durumunu da ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["device_kind"] = self.device_kind
+        data["has_default_password"] = self.has_default_password
+        return data
+
 
 # Varliklar uzerinde islem yapan servis sinifi
 class AssetService:
@@ -216,14 +248,18 @@ class AssetService:
             raise ValueError("Varlik bulunamadi: " + str(asset_id))
         return asset
 
-    # Yeni varligi depoya ekler
+    # Yeni varligi depoya ekler, ayni IP baska varlikta varsa hata verir
     def add_asset(self, asset):
+        if self.repository.find_by_ip(asset.ip_address) is not None:
+            raise ValueError("Bu IP adresi baska bir varlikta kullaniliyor: " + asset.ip_address)
         self.repository.add(asset)
         print(asset.name, "eklendi")
 
-    # Varligin birimini ve kritikligini gunceller
+    # Varligin birimini ve kritikligini gunceller, kritiklik yanlissa hicbir sey degismez
     def update_asset(self, asset_id, owner_unit, criticality):
         asset = self.get_asset(asset_id)
+        if not AssetBase.is_valid_criticality(criticality):
+            raise ValueError("Kritiklik low, medium ya da high olmali: " + str(criticality))
         asset.owner_unit = owner_unit
         asset.criticality = criticality
         print(asset.name, "guncellendi")
@@ -337,3 +373,46 @@ class AssetService:
             print(asset, "- risk:", asset.risk_score(), "-", asset.risk_level())
         print("Toplam varlik:", len(self.repository))
         print("Toplam risk puani:", self.total_risk())
+
+    # Butun varliklarin ortalama risk puanini hesaplar, depo bossa 0
+    def average_risk(self):
+        count = len(self.repository)
+        if count == 0:
+            return 0
+        return self.total_risk() / count
+
+    # Durumu active olan varliklarin sayisini dondurur
+    def count_active(self):
+        return len(self.repository.filter_by_status("active"))
+
+    # Butun varliklari JSON dosyasina kaydeder
+    def export_assets(self, file_name):
+        self.repository.save_to_json(file_name)
+        print(len(self.repository), "varlik", file_name, "dosyasina kaydedildi")
+
+    # Varligin IP adresini degistirir, yeni IP baska varlikta olmamali
+    def change_ip(self, asset_id, new_ip):
+        asset = self.get_asset(asset_id)
+        other = self.repository.find_by_ip(new_ip)
+        if other is not None and other.asset_id != asset_id:
+            raise ValueError("Bu IP adresi baska bir varlikta kullaniliyor: " + new_ip)
+        asset.ip_address = new_ip
+        print(asset.name, "yeni IP adresi:", new_ip)
+
+    # Bir birimdeki butun aktif varliklari izole eder, kac tane oldugunu dondurur
+    def isolate_unit(self, owner_unit):
+        count = 0
+        for asset in self.repository.filter_by_unit(owner_unit):
+            if asset.status == "active":
+                asset.status = "isolated"
+                count = count + 1
+        print(owner_unit, "biriminde", count, "varlik izole edildi")
+        return count
+
+    # Butun bulut sunucularinin yillik toplam ucretini hesaplar
+    def total_cloud_cost(self):
+        total = 0
+        for asset in self.repository.get_all():
+            if isinstance(asset, CloudAsset):
+                total = total + asset.yearly_cost()
+        return total

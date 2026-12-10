@@ -1,3 +1,5 @@
+import json
+
 from app.modules.module_1.base import AssetBase
 
 
@@ -27,6 +29,13 @@ class AssetRepository:
     def find_by_id(self, asset_id):
         for asset in self.assets:
             if asset.asset_id == asset_id:
+                return asset
+        return None
+
+    # IP adresi verilen adresle ayni olan varligi bulur, yoksa None dondurur
+    def find_by_ip(self, ip_address):
+        for asset in self.assets:
+            if asset.ip_address == ip_address:
                 return asset
         return None
 
@@ -69,3 +78,27 @@ class AssetRepository:
     # "numara in depo" yazilinca o numarada varlik var mi diye bakar
     def __contains__(self, asset_id):
         return self.find_by_id(asset_id) is not None
+
+    # Adinda verilen kelime gecen varliklari dondurur, buyuk kucuk harf fark etmez
+    def search_by_name(self, word):
+        result = []
+        for asset in self.assets:
+            if word.lower() in asset.name.lower():
+                result.append(asset)
+        return result
+
+    # Turu verilen turle ayni olan varliklari dondurur
+    def filter_by_type(self, type_name):
+        result = []
+        for asset in self.assets:
+            if asset.asset_type() == type_name:
+                result.append(asset)
+        return result
+
+    # Butun varliklari sozluk listesi olarak JSON dosyasina yazar
+    def save_to_json(self, file_name):
+        data = []
+        for asset in self.assets:
+            data.append(asset.to_dict())
+        with open(file_name, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4)

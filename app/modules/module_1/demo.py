@@ -169,3 +169,34 @@ service.delete_asset(2)
 
 # Son rapor
 service.print_report()
+
+# Arama, ture gore filtre ve ortalama risk
+print("--- arama ve ozet ---")
+print("Adinda 'sunucu' gecenler:")
+for asset in repo.search_by_name("sunucu"):
+    print("  ", asset)
+print("Akilli cihazlar:")
+for asset in repo.filter_by_type("Akilli Cihaz"):
+    print("  ", asset)
+print("Ortalama risk puani:", round(service.average_risk(), 2))
+print("Aktif varlik sayisi:", service.count_active())
+
+# Her varlik turu sozluge kendi ozel bilgisini de ekliyor (cok bicimlilik)
+print("--- sozluk hali ---")
+print(server.to_dict())
+print(cloud.to_dict())
+
+# Butun varliklari JSON dosyasina kaydetme
+service.export_assets("varliklar.json")
+
+# Ayni IP adresi iki varlikta kullanilamaz
+print("--- IP kontrolu ve toplu izolasyon ---")
+try:
+    service.add_asset(WorkstationAsset(8, "Yeni PC", "192.168.1.10", "Muhasebe", "low", "ali"))
+except ValueError as hata:
+    print("Hata:", hata)
+service.change_ip(6, "192.168.1.51")
+
+# Guvenlik biriminde saldiri var, birimdeki butun aktif varliklar izole ediliyor
+service.isolate_unit("Guvenlik")
+print("Bulut sunucularinin yillik toplam ucreti:", service.total_cloud_cost(), "TL")

@@ -1,9 +1,12 @@
+import json
+import os
 import unittest
 
 from app.modules.module_1.base import AssetBase
 from app.modules.module_1.implementations import ServerAsset, WorkstationAsset, NetworkDeviceAsset
 from app.modules.module_1.implementations import CloudAsset, IoTDeviceAsset, AssetService
 from app.modules.module_1.repository import AssetRepository
+from app.modules.module_1.menu import AssetMenu
 
 
 # Varlik olusturma testleri
@@ -88,6 +91,7 @@ class TestInvalidIP(unittest.TestCase):
         self.assertTrue(AssetBase.is_valid_ip("8.8.8.8"))
         self.assertFalse(AssetBase.is_valid_ip("8.8.8"))
         self.assertFalse(AssetBase.is_valid_ip("8.8.8.256"))
+        self.assertFalse(AssetBase.is_valid_ip(12345))
 
 
 # Izolasyon durumu testleri
@@ -224,6 +228,12 @@ class TestService(unittest.TestCase):
         self.assertEqual(pc.owner_unit, "Insan Kaynaklari")
         self.assertEqual(pc.risk_score(), 10)
 
+    # Yanlis kritiklikle guncellemede birim de degismeden kaliyor mu
+    def test_update_with_wrong_criticality(self):
+        with self.assertRaises(ValueError):
+            self.service.update_asset(2, "Insan Kaynaklari", "orta")
+        self.assertEqual(self.repo.find_by_id(2).owner_unit, "Muhasebe")
+
     # Birime gore listeleme dogru mu
     def test_list_by_unit(self):
         self.assertEqual(len(self.service.list_by_unit("Bilgi Islem")), 2)
@@ -255,7 +265,6 @@ class TestClassAndStaticMethods(unittest.TestCase):
     def test_is_valid_criticality(self):
         self.assertTrue(AssetBase.is_valid_criticality("medium"))
         self.assertFalse(AssetBase.is_valid_criticality("orta"))
-
 
 
 # Ozel (dunder) metot testleri
@@ -370,6 +379,166 @@ class TestReports(unittest.TestCase):
         self.assertTrue(self.repo.find_by_id(1).is_active())
         self.service.isolate_asset(1)
         self.assertFalse(self.repo.find_by_id(1).is_active())
+
+
+# Arama, sozluk ve dosyaya kaydetme testleri
+class TestSearchAndExport(unittest.TestCase):
+
+    # Her testten once servis ve varliklari hazirlar
+    def setUp(self):
+        self.repo = AssetRepository()
+        self.service = AssetService(self.repo)
+        self.server = ServerAsset(1, "Web Sunucusu", "192.168.1.10", "Bilgi Islem", "high", "Ubuntu")
+        self.cloud = CloudAsset(2, "Yedek Sunucusu", "172.16.0.4", "Bilgi Islem", "medium", "BulutA", 1500)
+        self.pc = WorkstationAsset(3, "Muhasebe PC", "192.168.1.25", "Muhasebe", "low", "ahmet")
+        self.service.add_asset(self.server)
+        self.service.add_asset(self.cloud)
+        self.service.add_asset(self.pc)
+
+    # Ad icinde arama buyuk kucuk harfe bakmadan calisiyor mu
+    def test_search_by_name(self):
+        self.assertEqual(len(self.repo.search_by_name("sunucu")), 2)
+        self.assertEqual(len(self.repo.search_by_name("PC")), 1)
+        self.assertEqual(len(self.repo.search_by_name("yazici")), 0)
+
+    # Ture gore filtre dogru calisiyor mu
+    def test_filter_by_type(self):
+        self.assertEqual(len(self.repo.filter_by_type("Bulut Sunucusu")), 1)
+        self.assertEqual(len(self.repo.filter_by_type("Ag Cihazi")), 0)
+
+    # Birime gore depo filtresi dogru calisiyor mu
+    def test_filter_by_unit(self):
+        self.assertEqual(len(self.repo.filter_by_unit("Bilgi Islem")), 2)
+
+    # Ortalama risk dogru hesaplaniyor mu, (30 + 14 + 5) / 3
+    def test_average_risk(self):
+        self.assertEqual(round(self.service.average_risk(), 2), 16.33)
+
+    # Depo bossa ortalama risk 0 mi
+    def test_average_risk_empty(self):
+        self.assertEqual(AssetService(AssetRepository()).average_risk(), 0)
+
+    # Aktif varlik sayisi dogru mu
+    def test_count_active(self):
+        self.service.isolate_asset(1)
+        self.assertEqual(self.service.count_active(), 2)
+
+    # Sunucu sozlugunde ortak bilgiler ve isletim sistemi var mi
+    def test_server_to_dict(self):
+        data = self.server.to_dict()
+        self.assertEqual(data["name"], "Web Sunucusu")
+        self.assertEqual(data["os_name"], "Ubuntu")
+        self.assertEqual(data["risk"], 30)
+
+    # Bulut sunucusu sozlugunde kendi bilgileri var mi
+    def test_cloud_to_dict(self):
+        data = self.cloud.to_dict()
+        self.assertEqual(data["provider"], "BulutA")
+        self.assertEqual(data["monthly_cost"], 1500)
+
+    # Her tur sozluge farkli bilgi ekliyor mu
+    def test_to_dict_is_different(self):
+        self.assertTrue("username" in self.pc.to_dict())
+        self.assertFalse("username" in self.server.to_dict())
+
+    # JSON dosyasina butun varliklar yaziliyor mu
+    def test_save_to_json(self):
+        file_name = "test_varliklar.json"
+        self.repo.save_to_json(file_name)
+        with open(file_name, encoding="utf-8") as file:
+            data = json.load(file)
+        os.remove(file_name)
+        self.assertEqual(len(data), 3)
+        self.assertEqual(data[0]["type"], "Sunucu")
+
+
+# Menudeki varlik olusturma testleri
+class TestMenu(unittest.TestCase):
+
+    # Her testten once bos bir menu hazirlar
+    def setUp(self):
+        self.menu = AssetMenu(AssetService(AssetRepository()))
+
+    # 1 secilince sunucu olusuyor mu
+    def test_build_server(self):
+        asset = self.menu.build_asset(1, 1, "Sunucu", "10.0.0.1", "Bilgi Islem", "high", "Ubuntu")
+        self.assertEqual(asset.asset_type(), "Sunucu")
+
+    # 2 secilince bilgisayar olusuyor mu
+    def test_build_workstation(self):
+        asset = self.menu.build_asset(2, 2, "PC", "10.0.0.2", "Muhasebe", "low", "ayse")
+        self.assertEqual(asset.username, "ayse")
+
+    # 3 secilince ag cihazi olusuyor mu
+    def test_build_network_device(self):
+        asset = self.menu.build_asset(3, 3, "Switch", "10.0.0.3", "Bilgi Islem", "medium", 48)
+        self.assertEqual(asset.port_count, 48)
+
+    # 4 secilince bulut sunucusu olusuyor mu
+    def test_build_cloud(self):
+        asset = self.menu.build_asset(4, 4, "Bulut", "10.0.0.4", "Bilgi Islem", "low", "BulutB", 900)
+        self.assertEqual(asset.yearly_cost(), 10800)
+
+    # 5 secilince akilli cihaz olusuyor mu
+    def test_build_iot(self):
+        asset = self.menu.build_asset(5, 5, "Kamera", "10.0.0.5", "Guvenlik", "low", "kamera", False)
+        self.assertEqual(asset.risk_score(), 4)
+
+    # Olmayan tur secilince hata veriyor mu
+    def test_build_wrong_choice(self):
+        with self.assertRaises(ValueError):
+            self.menu.build_asset(9, 6, "Deneme", "10.0.0.6", "Bilgi Islem", "low", "x")
+
+    # Cikis secilince menu False donduruyor mu
+    def test_exit_choice(self):
+        self.assertFalse(self.menu.handle_choice(0))
+
+    # Gecersiz secimde menu calismaya devam ediyor mu
+    def test_wrong_menu_choice(self):
+        self.assertTrue(self.menu.handle_choice(42))
+
+
+# IP tekrari, toplu izolasyon ve maliyet testleri
+class TestIpAndUnitRules(unittest.TestCase):
+
+    # Her testten once servis ve varliklari hazirlar
+    def setUp(self):
+        self.repo = AssetRepository()
+        self.service = AssetService(self.repo)
+        self.service.add_asset(ServerAsset(1, "Web Sunucusu", "192.168.1.10", "Bilgi Islem", "high", "Ubuntu"))
+        self.service.add_asset(WorkstationAsset(2, "Muhasebe PC", "192.168.1.25", "Muhasebe", "low", "ahmet"))
+        self.service.add_asset(WorkstationAsset(3, "Muhasebe PC 2", "192.168.1.26", "Muhasebe", "low", "ayse"))
+        self.service.add_asset(CloudAsset(4, "Bulut", "172.16.0.4", "Bilgi Islem", "low", "BulutA", 1000))
+
+    # IP ile varlik bulunabiliyor mu
+    def test_find_by_ip(self):
+        self.assertEqual(self.repo.find_by_ip("192.168.1.25").asset_id, 2)
+        self.assertIsNone(self.repo.find_by_ip("1.1.1.1"))
+
+    # Ayni IP ile ikinci varlik eklenemiyor mu
+    def test_same_ip_not_allowed(self):
+        with self.assertRaises(ValueError):
+            self.service.add_asset(ServerAsset(5, "Baska", "192.168.1.10", "Bilgi Islem", "low", "Ubuntu"))
+
+    # IP degistirme calisiyor mu
+    def test_change_ip(self):
+        self.service.change_ip(2, "192.168.1.99")
+        self.assertEqual(self.repo.find_by_id(2).ip_address, "192.168.1.99")
+
+    # Baska varligin IP adresine gecilemiyor mu
+    def test_change_ip_to_used_ip(self):
+        with self.assertRaises(ValueError):
+            self.service.change_ip(2, "192.168.1.26")
+
+    # Birimdeki aktif varliklarin hepsi izole ediliyor mu
+    def test_isolate_unit(self):
+        self.assertEqual(self.service.isolate_unit("Muhasebe"), 2)
+        self.assertEqual(self.repo.find_by_id(3).status, "isolated")
+        self.assertEqual(self.repo.find_by_id(1).status, "active")
+
+    # Bulut sunucularinin yillik ucreti dogru toplaniyor mu
+    def test_total_cloud_cost(self):
+        self.assertEqual(self.service.total_cloud_cost(), 12000)
 
 
 if __name__ == "__main__":

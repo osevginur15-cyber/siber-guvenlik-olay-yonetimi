@@ -25,6 +25,8 @@ class AssetBase(ABC):
     # Verilen IP adresi dogru mu diye bakar
     @staticmethod
     def is_valid_ip(ip):
+        if not isinstance(ip, str):
+            return False
         parts = ip.split(".")
         if len(parts) != 4:
             return False
@@ -92,7 +94,7 @@ class AssetBase(ABC):
     # IP adresini kontrol edip kaydeder
     @ip_address.setter
     def ip_address(self, value):
-        if not isinstance(value, str) or not AssetBase.is_valid_ip(value):
+        if not AssetBase.is_valid_ip(value):
             raise ValueError("Gecersiz IP adresi: " + str(value))
         self._ip_address = value
 
@@ -145,8 +147,7 @@ class AssetBase(ABC):
 
     # Varlik bilgilerini ekrana yazar
     def show_info(self):
-        print(self.asset_id, "-", self.name, "-", self.asset_type(), "-", self.ip_address,
-              "-", self.criticality, "- risk:", self.risk_score())
+        print(self.asset_id, "-", self.name, "-", self.asset_type(), "-", self.ip_address, "-", self.criticality, "- risk:", self.risk_score())
         if self.extra_info() != "":
             print("    ", self.extra_info())
 
@@ -177,3 +178,13 @@ class AssetBase(ABC):
     # Siralama icin risk puanlarini karsilastirir
     def __lt__(self, other):
         return self.risk_score() < other.risk_score()
+
+    # Varligin ortak bilgilerini sozluk olarak dondurur, alt siniflar ekleme yapar
+    def to_dict(self):
+        data = {"asset_id": self.asset_id, "type": self.asset_type(), "name": self.name}
+        data["ip_address"] = self.ip_address
+        data["owner_unit"] = self.owner_unit
+        data["criticality"] = self.criticality
+        data["status"] = self.status
+        data["risk"] = self.risk_score()
+        return data
