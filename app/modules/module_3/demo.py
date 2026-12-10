@@ -178,3 +178,25 @@ service.delete_incident(2)
 
 # Son rapor
 service.print_report()
+
+# Arama, ture gore filtre ve ortalama oncelik
+print("--- arama ve ozet ---")
+print("Aciklamasinda 'sahte' gecenler:")
+for incident in repo.search_by_description("sahte"):
+    print("  ", incident)
+print("Veri sizintisi olaylari:")
+for incident in repo.filter_by_type("Veri Sizintisi"):
+    print("  ", incident)
+print("Ortalama oncelik:", round(service.average_priority(), 2))
+service.escalate(6)
+print("Acil (oncelik 4-5) acik olaylar:")
+for incident in service.list_urgent():
+    print("  ", incident)
+
+# Her olay turu sozluge kendi ozel bilgisini de ekliyor (cok bicimlilik)
+print("--- sozluk hali ---")
+print(malware.to_dict())
+print(leak.to_dict())
+
+# Butun olaylari JSON dosyasina kaydetme
+service.export_incidents("olaylar.json")

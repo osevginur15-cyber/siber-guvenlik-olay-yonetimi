@@ -31,6 +31,12 @@ class MalwareIncident(IncidentBase):
     def extra_info(self):
         return "dosya ozeti: " + self.file_hash
 
+    # Ortak bilgilere dosya ozetini de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["file_hash"] = self.file_hash
+        return data
+
 
 # Sahte mail (oltalama) olaylari
 class PhishingIncident(IncidentBase):
@@ -71,6 +77,12 @@ class PhishingIncident(IncidentBase):
     def extra_info(self):
         return "gonderen: " + self.sender_email
 
+    # Ortak bilgilere gonderen adresini de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["sender_email"] = self.sender_email
+        return data
+
 
 # Izinsiz giris olaylari
 class UnauthorizedAccessIncident(IncidentBase):
@@ -109,6 +121,12 @@ class UnauthorizedAccessIncident(IncidentBase):
     def extra_info(self):
         return "kaynak IP: " + self.source_ip
 
+    # Ortak bilgilere kaynak IP adresini de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["source_ip"] = self.source_ip
+        return data
+
 
 # Siteyi cok fazla istekle cokertmeye calisma (DDoS) olaylari
 class DDoSIncident(IncidentBase):
@@ -144,6 +162,12 @@ class DDoSIncident(IncidentBase):
     def is_large_attack(self):
         return self.request_count > 100000
 
+    # Ortak bilgilere istek sayisini de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["request_count"] = self.request_count
+        return data
+
 
 # Kisisel bilgilerin disari sizmasi olaylari
 class DataLeakIncident(IncidentBase):
@@ -178,6 +202,12 @@ class DataLeakIncident(IncidentBase):
     # 1000'den fazla kayit sizdiysa yetkililere bildirilmesi gerekir
     def needs_report(self):
         return self.record_count > 1000
+
+    # Ortak bilgilere sizan kayit sayisini de ekler
+    def to_dict(self):
+        data = super().to_dict()
+        data["record_count"] = self.record_count
+        return data
 
 
 # Olaylar uzerinde islem yapan servis sinifi
@@ -215,6 +245,10 @@ class IncidentService:
     # Olayin onceligini varligin kritikligine gore hesaplar
     def calculate_priority(self, incident_id, asset_criticality):
         incident = self.get_incident(incident_id)
+        if asset_criticality not in ["low", "medium", "high"]:
+            raise ValueError("Kritiklik low, medium ya da high olmali: " + str(asset_criticality))
+        if not incident.is_open():
+            raise ValueError("Kapanmis olayin onceligi degistirilemez")
         extra = 0
         if asset_criticality == "high":
             extra = 2
@@ -289,7 +323,7 @@ class IncidentService:
                 best = incident
         return best
 
-    # Kapanan olaylar icinde en uzun surenini dondurur, yoksa None
+    # Kapanan olaylar icinde en uzun sureni dondurur, yoksa None
     def longest_incident(self):
         longest = None
         for incident in self.repository.get_all():
@@ -312,3 +346,26 @@ class IncidentService:
             print(incident, "- oncelik:", incident.priority, "-", incident.priority_text())
         print("Toplam olay:", len(self.repository))
         print("Acik olay sayisi:", len(self.list_open()))
+
+    # Butun olaylarin ortalama onceligini hesaplar, depo bossa 0
+    def average_priority(self):
+        count = len(self.repository)
+        if count == 0:
+            return 0
+        total = 0
+        for incident in self.repository.get_all():
+            total = total + incident.priority
+        return total / count
+
+    # Acik olaylar icinde onceligi 4 ve uzeri olanlari dondurur
+    def list_urgent(self):
+        result = []
+        for incident in self.list_open():
+            if incident.priority >= 4:
+                result.append(incident)
+        return result
+
+    # Butun olaylari JSON dosyasina kaydeder
+    def export_incidents(self, file_name):
+        self.repository.save_to_json(file_name)
+        print(len(self.repository), "olay", file_name, "dosyasina kaydedildi")

@@ -1,3 +1,5 @@
+import json
+
 from app.modules.module_3.base import IncidentBase
 
 
@@ -69,3 +71,27 @@ class IncidentRepository:
     # "numara in depo" yazilinca o numarada olay var mi diye bakar
     def __contains__(self, incident_id):
         return self.find_by_id(incident_id) is not None
+
+    # Aciklamasinda verilen kelime gecen olaylari dondurur, buyuk kucuk harf fark etmez
+    def search_by_description(self, word):
+        result = []
+        for incident in self.incidents:
+            if word.lower() in incident.description.lower():
+                result.append(incident)
+        return result
+
+    # Turu verilen turle ayni olan olaylari dondurur
+    def filter_by_type(self, type_name):
+        result = []
+        for incident in self.incidents:
+            if incident.incident_type() == type_name:
+                result.append(incident)
+        return result
+
+    # Butun olaylari sozluk listesi olarak JSON dosyasina yazar
+    def save_to_json(self, file_name):
+        data = []
+        for incident in self.incidents:
+            data.append(incident.to_dict())
+        with open(file_name, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4)

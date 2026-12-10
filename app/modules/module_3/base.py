@@ -165,8 +165,7 @@ class IncidentBase(ABC):
 
     # Olay bilgilerini ekrana yazar
     def show_info(self):
-        print(self.incident_id, "-", self.description, "-", self.incident_type(),
-              "- oncelik:", self.priority, "-", self.status)
+        print(self.incident_id, "-", self.description, "-", self.incident_type(), "- oncelik:", self.priority, "-", self.status)
         if self.extra_info() != "":
             print("    ", self.extra_info())
 
@@ -204,3 +203,20 @@ class IncidentBase(ABC):
     # Siralama icin oncelikleri karsilastirir
     def __lt__(self, other):
         return self.priority < other.priority
+
+    # Tarihi okunur yaziya cevirir, tarih yoksa None dondurur
+    @staticmethod
+    def date_to_text(value):
+        if value is None:
+            return None
+        return value.strftime("%d.%m.%Y %H:%M")
+
+    # Olayin ortak bilgilerini sozluk olarak dondurur, alt siniflar ekleme yapar
+    def to_dict(self):
+        data = {"incident_id": self.incident_id, "type": self.incident_type(), "asset_id": self.asset_id}
+        data["description"] = self.description
+        data["priority"] = self.priority
+        data["status"] = self.status
+        data["opened_at"] = IncidentBase.date_to_text(self.opened_at)
+        data["closed_at"] = IncidentBase.date_to_text(self.closed_at)
+        return data
